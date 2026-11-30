@@ -1,0 +1,87 @@
+name: Deploy Dhole Analytics - staging
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: read
+concurrency:
+  group: dhole-analytics-staging
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build and test
+        env:
+          NuGetPackageSourceCredentials_github: Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }};ValidAuthenticationTypes=Basic
+        run: |
+          python3 scripts/verify_dhole_version.py
+          dotnet restore DholeAnalyticsService.slnx --configfile NuGet.Config
+          dotnet build DholeAnalyticsService.slnx -c Release --no-restore
+          dotnet test DholeAnalyticsService.slnx -c Release --no-build --no-restore
+  deploy:
+    if: github.ref == 'refs/heads/develop'
+    needs: validate
+    runs-on: [self-hosted, linux, x64, dhole]
+    timeout-minutes: 45
+    environment: staging
+    env:
+      DHOLE_IMAGE_TAG: staging
+      DHOLE_NETWORK: dhole-staging
+      COMPOSE_PROJECT: dhole-staging
+    steps:
+      - uses: actions/checkout@v4
+      - name: Load deployment infrastructure
+        run: |
+          set -euo pipefail
+          umask 077
+          rm -rf .dhole-system
+          git clone --depth 1 --branch develop https://github.com/CustomCodeCR/DholeSystem.git .dhole-system
+          env_dir="$(mktemp -d "$RUNNER_TEMP/analytics-staging.XXXXXX")"
+          echo "ANALYTICS_ENV_DIR=$env_dir" >> "$GITHUB_ENV"
+          bash .dhole-system/deploy/prepare-environments.sh /opt/dhole/.env "$env_dir"
+          echo "DHOLE_ENV_FILE=$env_dir/.env.staging" >> "$GITHUB_ENV"
+      - name: Check compose
+        run: |
+          set -euo pipefail
+          docker compose --env-file "$DHOLE_ENV_FILE" -f .dhole-system/deploy/docker-compose.services.yml -f .dhole-system/deploy/docker-compose.staging.yml -p "$COMPOSE_PROJECT" config -q
+          docker compose --env-file "$DHOLE_ENV_FILE" -f .dhole-system/deploy/docker-compose.services.yml -f .dhole-system/deploy/docker-compose.staging.yml -p "$COMPOSE_PROJECT" config --services | grep -Fx analytics-api
+      - name: Build images
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          for part in Api Workers; do
+            lower="${part,,}"
+            timeout --signal=TERM --kill-after=30s 900s docker build --pull --network=host --build-arg GITHUB_ACTOR="$GITHUB_ACTOR" --secret id=github_token,env=GITHUB_TOKEN -f "src/Dhole.Analytics.$part/Dockerfile" -t "dhole/analytics-$lower:$DHOLE_IMAGE_TAG" -t "dhole/analytics-$lower:$DHOLE_IMAGE_TAG-${GITHUB_SHA::12}" .
+          done
+      - name: Deploy API then Workers
+        run: |
+          set -euo pipefail
+          compose=(docker compose --env-file "$DHOLE_ENV_FILE" -f .dhole-system/deploy/docker-compose.services.yml -f .dhole-system/deploy/docker-compose.staging.yml -p "$COMPOSE_PROJECT")
+          "${compose[@]}" up -d --no-deps --force-recreate --pull never analytics-api
+          api="$("${compose[@]}" ps -q analytics-api)"
+          test -n "$api"
+          ready=0
+          for attempt in $(seq 1 30); do
+            ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$api")"
+            if [ -n "$ip" ] && curl -fsS --max-time 3 "http://$ip:8080/health" | grep -q '"version":"0.1.0"'; then ready=1; break; fi
+            sleep 3
+          done
+          test "$ready" = 1
+          "${compose[@]}" up -d --no-deps --force-recreate --pull never analytics-workers
+          worker="$("${compose[@]}" ps -q analytics-workers)"
+          test -n "$worker"
+          sleep 15
+          test "$(docker inspect -f '{{.State.Running}} {{.RestartCount}}' "$worker")" = "true 0"
+          "${compose[@]}" ps analytics-api analytics-workers
+      - name: Remove temporary environment files
+        if: always()
+        run: |
+          if [ -n "${ANALYTICS_ENV_DIR:-}" ]; then rm -rf -- "$ANALYTICS_ENV_DIR"; fi
