@@ -4,3 +4,6 @@
 3. Merge coordinated DholeSystem compose changes first after CI. Verify package read access and runner labels self-hosted/linux/x64/dhole. Configure production environment approval.
 4. Merge Analytics to develop, verify API readiness and worker runtime. Validate auth, outbox/inbox and source event contracts before promoting to master. No business data enabled by this foundation.
 5. Gateway and Auth registration, business event consumers, SignalR delivery and dashboard UI are separate next steps; status is internal only until then.
+
+## Package access
+The repository GITHUB_TOKEN must have read permission on each CustomCodeFramework package and transitive dependency. Grant repository access in GitHub Packages > Package settings > Manage Actions access. Do not copy personal tokens or server secrets into files or workflow logs. CI NU1301/403 is a release blocker, not a reason to bypass validation.

@@ -68,10 +68,11 @@ jobs:
           "${compose[@]}" up -d --no-deps --force-recreate --pull never analytics-api
           api="$("${compose[@]}" ps -q analytics-api)"
           test -n "$api"
+          expected_version="$(python3 -c 'import json; print(json.load(open("version.json"))["version"])')"
           ready=0
           for attempt in $(seq 1 30); do
             ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$api")"
-            if [ -n "$ip" ] && curl -fsS --max-time 3 "http://$ip:8080/health" | grep -q '"version":"0.1.0"'; then ready=1; break; fi
+            if [ -n "$ip" ] && curl -fsS --max-time 3 "http://$ip:8080/health" | grep -Fq "\"version\":\"$expected_version\""; then ready=1; break; fi
             sleep 3
           done
           test "$ready" = 1
