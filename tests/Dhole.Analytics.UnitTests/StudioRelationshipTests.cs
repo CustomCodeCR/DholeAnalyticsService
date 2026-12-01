@@ -55,7 +55,7 @@ public class StudioRelationshipTests
         Assert.ThrowsExactly<FormulaException>(()=>StudioJoin.Apply(left,[right[0],right[0]],rel,"id",default,true));
         var q=new StudioQuery("operations.cases",["CRM_displayName"],[new("Count","COUNT()")],Relations:["CRM"],JoinMode:"left");
         Assert.IsTrue(StudioCatalog.ValidShape(q));
-        Assert.IsFalse(StudioCatalog.ValidShape(q with {JoinMode:"full"}));
+        Assert.IsFalse(StudioCatalog.ValidShape(q with {JoinMode="full"}));
         Assert.IsFalse(StudioCatalog.ValidShape(q with {Dimensions=[],Relations=[]}));
     }
 }
