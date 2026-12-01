@@ -1,3 +1,7 @@
+## [0.14.0] - 2026-12-01
+
+- Stream supported aggregate formulas across approved many-to-one relations with bounded owner-authorized reference indexes (20k per edge, 40k total), existing fact row budget, strict duplicate detection and unique unmatched coverage; preserve existing inner/left semantics. Add regression coverage beyond 5,000 facts. Candidate pending CI and staging.
+
 ## [0.13.0] - 2026-12-01
 
 - Add incremental single-source guided COUNT/SUM/AVG/MIN/MAX aggregation over owner-authorized paginated data and the complete commercial-report response (subject to HTTP byte budget); configurable row budget (100,000 default, 1,000,000 hard ceiling), bounded groups and fail-closed source integrity. Add opt-in left many-to-one relations with unique unmatched source coverage and strict cardinality; legacy inner joins remain the default. Support incremental arithmetic and safe division of aggregate leaves, conditional sums/counts, and budgeted exact distinct counts. Median/percentile, unsupported scalar branches and joined queries remain bounded. Push supported Operations duration comparisons and null filters to owner SQL. Add dense rank, additive percent-of-total and running totals before top-N truncation, plus radar and polar-area dashboard validation. CI and staging pending.

@@ -4,7 +4,7 @@ using Dhole.Analytics.Application.Formulas;
 namespace Dhole.Analytics.Application.Studio;
 
 /// <summary>
-/// Incremental aggregation for authorized, single-source, paginated or explicitly complete data. Aggregate leaves
+/// Incremental aggregation for authorized paginated or explicitly complete data, including approved many-to-one lookups. Aggregate leaves
 /// retain sufficient statistics; scalar arithmetic is evaluated only after complete aggregation.
 /// Exact distinct counts are budgeted. Median/percentile and lazy outer branches remain on the legacy path.
 /// </summary>
@@ -111,8 +111,8 @@ public static class StudioGuidedAggregation
 
     private static MeasurePlan[]? Plans(StudioQuery q,StudioDataset dataset,StudioField[] fields)
     {
-        if(!StudioCatalog.ValidShape(q)||dataset.BaseDataset is not null||(dataset.Relationships?.Length??0)>0||
-            !CompleteSource(dataset)||q.Dimensions.Any(k=>!fields.Any(f=>f.Key==k))||
+        var source=dataset.BaseDataset is null?dataset:StudioCatalog.Find(dataset.BaseDataset);
+        if(!StudioCatalog.ValidShape(q)||source is null||!CompleteSource(source)||q.Dimensions.Any(k=>!fields.Any(f=>f.Key==k))||
             (q.Filters??[]).Any(filter=>!fields.Any(f=>f.Key==filter.Field)))return null;
         var registry=fields.ToDictionary(f=>f.Key,StudioCatalog.FormulaTypeFor,StringComparer.Ordinal);
         var plans=q.Measures.Select(m=>Plan(m,registry)).ToArray();

@@ -48,8 +48,25 @@ internal static class StudioEndpoints
             if(StudioGuidedAggregation.Supports(q,dataset,fields))
             {
                 var maxRows=Math.Clamp(config.GetValue("Analytics:GuidedMaxRows",100000),StudioEngine.MaxRows,StudioGuidedAggregation.HardMaxRows);
-                var stream=StreamRows(source,fields,client,gateway,authorization,token,q,maxRows);
-                return Results.Ok(await StudioGuidedAggregation.ExecuteAsync(q,dataset,fields,stream,maxRows,token));
+                var baseFields=StudioCatalog.Fields(h.User,source);
+                var lookups=new List<StudioJoin.Lookup>();
+                var lookupRows=0;
+                foreach(var relation in dataset.Relationships??[])
+                {
+                    var target=StudioCatalog.Find(relation.Dataset)!;
+                    var targetFields=StudioCatalog.Fields(h.User,target);
+                    if(!targetFields.Any(f=>f.Key==target.Identity)||!baseFields.Any(f=>f.Key==relation.ForeignKey)||relation.Fields.Any(k=>!targetFields.Any(f=>f.Key==k)))return Results.Forbid();
+                    // Reference indexes are independently bounded; the fact stream may be much larger.
+                    var right=await LoadRows(target,targetFields,client,gateway,authorization,token,maxRows:20000);
+                    lookupRows+=right.Count;
+                    if(lookupRows>40000)throw new FormulaException("studio.relationship.budget");
+                    lookups.Add(StudioJoin.CreateLookup(right,relation,target.Identity,token));
+                }
+                IAsyncEnumerable<JsonElement> stream=StreamRows(source,baseFields,client,gateway,authorization,token,q,maxRows);
+                var missing=0;
+                if(lookups.Count>0)stream=StudioJoin.ApplyStreaming(stream,lookups,q.JoinMode=="left",()=>missing++,token);
+                var aggregated=await StudioGuidedAggregation.ExecuteAsync(q,dataset,fields,stream,maxRows,token);
+                return Results.Ok(aggregated with {UnmatchedRows=lookups.Count>0?missing:null});
             }
             IReadOnlyList<JsonElement> rows=await LoadRows(source,StudioCatalog.Fields(h.User,source),client,gateway,authorization,token,q);
             var baseCount=rows.Count;
@@ -97,10 +114,10 @@ internal static class StudioEndpoints
         public string Code {get;}=code;
     }
     private static async Task<IReadOnlyList<JsonElement>> LoadRows(StudioDataset dataset,StudioField[] fields,HttpClient client,Uri gateway,
-        AuthenticationHeaderValue authorization,CancellationToken token,StudioQuery? query=null)
+        AuthenticationHeaderValue authorization,CancellationToken token,StudioQuery? query=null,int maxRows=StudioEngine.MaxRows)
     {
         var rows=new List<JsonElement>();
-        await foreach(var row in StreamRows(dataset,fields,client,gateway,authorization,token,query,StudioEngine.MaxRows))
+        await foreach(var row in StreamRows(dataset,fields,client,gateway,authorization,token,query,maxRows))
             rows.Add(row);
         return rows;
     }

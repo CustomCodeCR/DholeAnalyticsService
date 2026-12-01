@@ -82,4 +82,35 @@ public sealed class StudioGuidedAggregationTests
         var unrelated=StudioCatalog.Find("operations.teams")!;
         Assert.IsFalse(StudioGuidedAggregation.Supports(new(unrelated.Key,[],[new("Count","COUNT()")]),unrelated,unrelated.Fields));
     }
+
+    private static async IAsyncEnumerable<JsonElement> CaseRows(int count,Guid account)
+    {
+        await Task.Yield();
+        for(var i=0;i<count;i++)
+            yield return JsonSerializer.SerializeToElement(new {id=i.ToString(),accountId=i%2==0?account.ToString():null});
+    }
+
+    [TestMethod]
+    public async Task AuthorizedManyToOneLookupStreamsBeyondLegacyLimitWithoutFanOut()
+    {
+        var account=Guid.NewGuid();
+        var d=StudioCatalog.Find("operations.cases.crm")!;
+        var relation=d.Relationships!.Single();
+        var right=new[]{JsonSerializer.SerializeToElement(new {id=account.ToString(),displayName="Client A"})};
+        var lookup=StudioJoin.CreateLookup(right,relation,"id",default);
+        var q=new StudioQuery(d.Key,["CRM_displayName"],[new("Count","COUNT()")]);
+        Assert.IsTrue(StudioGuidedAggregation.Supports(q,d,d.Fields));
+        var missing=0;
+        var inner=await StudioGuidedAggregation.ExecuteAsync(q,d,d.Fields,StudioJoin.ApplyStreaming(CaseRows(12000,account),[lookup],false,()=>missing++,default),15000,default);
+        Assert.AreEqual(6000,missing);
+        Assert.AreEqual(6000,inner.MatchedRows);
+        Assert.AreEqual(6000m,inner.Rows.Single().Values[0]);
+        missing=0;
+        var left=await StudioGuidedAggregation.ExecuteAsync(q with {JoinMode="left"},d,d.Fields,StudioJoin.ApplyStreaming(CaseRows(12000,account),[lookup],true,()=>missing++,default),15000,default);
+        Assert.AreEqual(6000,missing);
+        Assert.AreEqual(12000,left.MatchedRows);
+        Assert.AreEqual(2,left.Rows.Length);
+        Assert.AreEqual(12000m,left.Rows.Sum(r=>r.Values[0]??0m));
+        Assert.ThrowsExactly<FormulaException>(()=>StudioJoin.CreateLookup([right[0],right[0]],relation,"id",default));
+    }
 }
