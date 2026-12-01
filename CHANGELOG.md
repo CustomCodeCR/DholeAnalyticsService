@@ -1,3 +1,7 @@
+## [0.16.0] - 2026-12-01
+
+- Add explicit typed numeric thresholds and Costa Rica calendar-day formula comparisons; reject incompatible units and invalid dates, preserve nulls and validate both incremental and bounded engines. Candidate CI/staging pending.
+
 ## [0.15.0] - 2026-12-01
 
 - Formula engine: AVG_IF, MIN_IF and MAX_IF in both the bounded interpreter and incremental aggregate planner; preserve authorization, units, null semantics, and condition type checks. Add parity and 9,000-row regression coverage. Candidate pending CI and staging.

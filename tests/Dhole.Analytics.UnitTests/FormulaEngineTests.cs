@@ -66,4 +66,20 @@ public sealed class FormulaEngineTests
         var budget = FormulaEngine.Compile("SUM(sale_usd)", Fields, FormulaMode.Aggregate, new(MaxRows: 1));
         Assert.ThrowsExactly<FormulaException>(() => budget.EvaluateAggregate([Row(1m, 0m), Row(2m, 0m)]));
     }
+
+    [TestMethod]
+    public void TypedThresholdsAndCostaRicaCalendarDaysPreserveUnitsAndNulls()
+    {
+        var threshold = FormulaEngine.Compile("SUM_IF(sale_usd,sale_usd >= QUANTITY(100,'USD'))", Fields, FormulaMode.Aggregate);
+        Assert.AreEqual(150m, threshold.EvaluateAggregate([Row(99m,0m),Row(150m,0m),Row(null,null)]));
+        var negative = FormulaEngine.Compile("sale_usd > QUANTITY(-10,'USD')", Fields, FormulaMode.Record);
+        Assert.AreEqual(true, negative.EvaluateRecord(Row(-5m,0m)));
+        Assert.ThrowsExactly<FormulaException>(() => FormulaEngine.Compile("sale_usd > QUANTITY(100,'CRC')", Fields, FormulaMode.Record));
+        Assert.ThrowsExactly<FormulaException>(() => FormulaEngine.Compile("QUANTITY(sale_crc,'USD')", Fields, FormulaMode.Record));
+        Assert.ThrowsExactly<FormulaException>(() => FormulaEngine.Compile("DATE('2026-02-30')", Fields, FormulaMode.Record));
+        var day = FormulaEngine.Compile("LOCAL_DATE(start) = DATE('2026-12-01')", Fields, FormulaMode.Record);
+        Assert.AreEqual(true, day.EvaluateRecord(new Dictionary<string,object?> { ["start"] = new DateTimeOffset(2026,12,2,5,59,0,TimeSpan.Zero) }));
+        Assert.AreEqual(false, day.EvaluateRecord(new Dictionary<string,object?> { ["start"] = new DateTimeOffset(2026,12,2,6,0,0,TimeSpan.Zero) }));
+        Assert.IsNull(day.EvaluateRecord(new Dictionary<string,object?> { ["start"] = null }));
+    }
 }

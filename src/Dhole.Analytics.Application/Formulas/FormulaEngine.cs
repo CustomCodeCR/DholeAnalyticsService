@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Dhole.Analytics.Application.Formulas;
 
 // Pure interpreter. No SQL, C#, JavaScript, reflection or external calls from user formulas.
@@ -262,6 +264,37 @@ public static class FormulaEngine
                                 throw new FormulaException("formula.round.precision");
                             return Wrap(new(FormulaKind.Number, operands[0].Type.Unit),
                                 f => Number(operands[0].Evaluate(f)) is { } n ? decimal.Round(n, (int)digits, MidpointRounding.AwayFromZero) : null);
+                        case "QUANTITY":
+                        {
+                            Arity(operands, 2, 2);
+                            // Explicit unit annotation of a numeric literal, never a cast of field values.
+                            if (call.Arguments[0] is not LiteralExpr { Value: decimal } &&
+                                call.Arguments[0] is not UnaryExpr { Operator: "+" or "-", Operand: LiteralExpr { Value: decimal } })
+                                throw new FormulaException("formula.quantity.literal");
+                            if (call.Arguments[1] is not LiteralExpr { Value: string quantityUnit } ||
+                                string.IsNullOrWhiteSpace(quantityUnit) || quantityUnit.Length > 32 ||
+                                !fields.Values.Any(t => t.Kind == FormulaKind.Number && t.Unit == quantityUnit) &&
+                                quantityUnit is not ("minutes" or "hours" or "days"))
+                                throw new FormulaException("formula.unit");
+                            return Wrap(new(FormulaKind.Number, quantityUnit), f => operands[0].Evaluate(f));
+                        }
+                        case "DATE":
+                        {
+                            Arity(operands, 1, 1);
+                            if (call.Arguments[0] is not LiteralExpr { Value: string dateText } ||
+                                !DateOnly.TryParseExact(dateText, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ||
+                                date == DateOnly.MaxValue)
+                                throw new FormulaException("formula.date.literal");
+                            var midnight = new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), TimeSpan.FromHours(-6)).ToUniversalTime();
+                            return Wrap(FormulaType.Instant, _ => midnight);
+                        }
+                        case "LOCAL_DATE":
+                        {
+                            Arity(operands, 1, 1); Require(operands[0], FormulaKind.Instant);
+                            return Wrap(FormulaType.Instant, f => operands[0].Evaluate(f) is DateTimeOffset instant
+                                ? new DateTimeOffset(instant.ToOffset(TimeSpan.FromHours(-6)).Date, TimeSpan.FromHours(-6)).ToUniversalTime()
+                                : null);
+                        }
                         case "DATEDIFF":
                         {
                             Arity(operands, 3, 3); Require(operands[0], FormulaKind.Instant); Require(operands[1], FormulaKind.Instant);

@@ -128,4 +128,19 @@ public sealed class StudioGuidedAggregationTests
         Assert.IsFalse(StudioGuidedAggregation.Supports(q,d,d.Fields.Where(f=>f.Key!="departmentCode").ToArray()));
         Assert.IsFalse(StudioGuidedAggregation.Supports(q with {Measures=[new("Invalid","AVG_IF(duration_hours,duration_hours)")]},d,d.Fields));
     }
+
+    [TestMethod]
+    public async Task TypedConditionalThresholdsAndDatesMatchIncrementalAndLegacy()
+    {
+        var d=StudioCatalog.Find("operations.stages")!;
+        var q=new StudioQuery(d.Key,[],[
+            new("Duration","SUM_IF(duration_hours,duration_hours >= QUANTITY(2,'h'))"),
+            new("Calendar","COUNT_IF(LOCAL_DATE(startedAtUtc) = DATE('2026-11-20'))")]);
+        Assert.IsTrue(StudioGuidedAggregation.Supports(q,d,d.Fields));
+        var large=await StudioGuidedAggregation.ExecuteAsync(q,d,d.Fields,Rows(9000),10000,default);
+        CollectionAssert.AreEqual(new decimal?[]{18000m,9000m},large.Rows.Single().Values);
+        var small=new List<JsonElement>();await foreach(var row in Rows(100))small.Add(row);
+        var incremental=await StudioGuidedAggregation.ExecuteAsync(q,d,d.Fields,Rows(100),100,default);
+        Assert.AreEqual(JsonSerializer.Serialize(StudioEngine.Execute(q,d,d.Fields,small,default)),JsonSerializer.Serialize(incremental));
+    }
 }
