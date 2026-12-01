@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.2.0] - 2026-11-30 (incomplete candidate)
+- Start phase 01 source inventory and versioned semantic domain definitions, schema validation and fail-closed metadata field/metric visibility. No persistence/API publication or business data enabled. CI and foundation staging pending; do not release independently.
+
 ## [0.1.3] - 2026-11-30
 - Register UTC clock and restricted worker identity following DholeConfigService. Fix dependency injection failure identified by the new real startup test.
 
