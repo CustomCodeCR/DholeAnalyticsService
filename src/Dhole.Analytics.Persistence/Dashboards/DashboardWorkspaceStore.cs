@@ -55,7 +55,7 @@ public sealed class DashboardWorkspaceStore(ServiceDbContext db) : IDashboardWor
         });
         try { await db.SaveChangesAsync(ct); return Decode(row); }
         catch (DbUpdateConcurrencyException) { db.ChangeTracker.Clear(); return null; }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException pg && pg.SqlState == PostgresErrorCodes.UniqueViolation && pg.ConstraintName == "p_k_dashboard_workspaces")
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException pg && pg.SqlState == PostgresErrorCodes.UniqueViolation && pg.ConstraintName is "p_k_dashboard_workspaces" or "p_k_dashboard_workspace_revisions")
         { db.ChangeTracker.Clear(); return null; }
     }
 }

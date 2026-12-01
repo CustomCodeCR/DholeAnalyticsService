@@ -5,7 +5,7 @@ namespace Dhole.Analytics.Application.Studio;
 
 public sealed record StudioField(string Key, string Label, string LabelEn, string Type, string? Unit = null, string? Scope = null, string? SourcePath = null);
 public sealed record StudioDataset(string Key, string Label, string LabelEn, string Path, string Shape, string Identity,
-    string DateField, string[] Scopes, StudioField[] Fields, string? Currency = null, string? CurrencyField = null, bool AcceptedOnly = false, string? BaseDataset = null, StudioRelationship[]? Relationships = null);
+    string DateField, string[] Scopes, StudioField[] Fields, string? Currency = null, string? CurrencyField = null, bool AcceptedOnly = false, string? BaseDataset = null, StudioRelationship[]? Relationships = null, string? FixedQuery = null, string? DateQuery = null);
 public sealed record StudioRelationship(string Dataset, string ForeignKey, string Prefix, string[] Fields);
 public sealed record StudioMeasure(string Label, string Expression);
 public sealed record StudioFilter(string Field, string Value);
@@ -30,7 +30,7 @@ public static class StudioCatalog
         "/api/pricing/rates/commercial-report","array","id","acceptedAtUtc",PricingScopes,
         [..Quotes, T("month","Mes","Month"),T("day","Día","Day"),T("year","Año","Year"),T("quarter","Trimestre","Quarter"),T("week","Semana","Week"),
         N("totalSaleAmount","Venta","Sale",currency),N("totalCostAmount","Costo","Cost",currency,"pricing.cost.view"),
-        N("totalUtilityAmount","Utilidad","Profit",currency,"pricing.cost.view")],currency,"currencyValue",true);
+        N("totalUtilityAmount","Utilidad","Profit",currency,"pricing.cost.view")],currency,"currencyValue",true,DateQuery:"commercial-approved");
     private static StudioDataset Opportunities(string? currency = null) => new(currency is null?"crm.opportunities":"crm.opportunities."+currency.ToLowerInvariant(),
         currency is null?"Oportunidades":"Oportunidades "+currency,currency is null?"Opportunities":"Opportunities "+currency,
         "/api/crm/opportunities","paged","id","createdAt",["crm.opportunity.read","crm.opportunity.read-all"],
@@ -43,6 +43,22 @@ public static class StudioCatalog
         new("pricing.quotes","Cotizaciones comerciales","Commercial quotations","/api/pricing/rates/commercial-report","array","id","createdAtUtc",PricingScopes,
             [..Quotes,T("month","Mes","Month"),T("day","Día","Day"),T("year","Año","Year"),T("quarter","Trimestre","Quarter"),T("week","Semana","Week")]),
         Sales("USD"),Sales("CRC"),Sales("EUR"),
+        new("pricing.rateDetails","Cotizaciones y tarifas · detalle logístico","Quotes and rates · logistics detail","/api/pricing/rates","pagedNumber","id","createdAtUtc",["pricing.rate.view"],
+            [T("id","Identificador","Identifier"),T("rateCode","Código","Code"),T("quoNumber","QUO","Quote"),T("idtraNumber","IDTRA","IDTRA"),
+             T("clientAccountId","Cuenta CRM ID","CRM account ID"),T("clientLeadId","Prospecto ID","Lead ID"),T("clientName","Cliente","Client"),T("executiveName","Vendedor","Seller"),
+             T("shipmentMode","Modalidad","Mode"),T("operationType","Tipo de operación","Operation type"),T("rateType","Tipo tarifa","Rate type"),T("status","Estado","Status"),
+             T("agentId","Agente ID","Agent ID"),T("agentName","Agente","Agent"),T("carrierId","Naviera ID","Carrier ID"),T("carrierName","Naviera","Carrier"),
+             T("polName","Origen","Origin"),T("poeName","Puerto entrada","Port of entry"),T("podName","Destino","Destination"),T("containerTypeName","Equipo","Equipment"),T("incotermName","Incoterm","Incoterm"),
+             N("containerQuantity","Equipos","Equipment quantity"),N("totalPackages","Bultos","Packages"),N("totalPallets","Tarimas","Pallets"),
+             N("totalWeightKg","Peso real","Weight","kg"),N("totalVolumeCbm","Volumen","Volume","m³"),N("kgPerCbm","Densidad","Density","kg/m³"),N("freeDays","Días libres","Free days","d"),
+             N("transitDays","Tránsito","Transit","d"),N("storageDays","Almacenaje","Storage","d"),N("revisionNumber","Revisión","Revision"),
+             B("requiredApproval","Requiere aprobación","Requires approval"),B("pendingReapproval","Reaprobación","Pending reapproval"),
+             D("validFrom","Inicio vigencia","Valid from"),D("validTo","Fin vigencia","Valid to"),D("acceptedAtUtc","Aceptación","Accepted"),..Dates("createdAtUtc")],
+             FixedQuery:"excludeTariffMasters=true&groupQuotes=false"),
+        new("pricing.consolidations","Consolidados propios activos","Active own consolidations","/api/pricing/own-lcl-consolidations","array","id","etd",["pricing.own-lcl-consolidation.view"],
+            [T("id","Identificador","Identifier"),N("consolidationNumber","Consecutivo","Consolidation number"),T("name","Consolidado","Consolidation"),T("booking","Booking","Booking"),T("carrierName","Naviera","Carrier"),
+             T("containerName","Equipo","Equipment"),T("polName","Origen","Origin"),T("poeName","Entrada","Entry"),T("podName","Destino","Destination"),T("status","Estado","Status"),
+             B("isActive","Activo","Active"),B("capacityReached","Capacidad alcanzada","Capacity reached"),N("maximumCbm","Capacidad","Capacity","m³"),N("approvedCbm","Volumen aprobado","Approved volume","m³"),N("remainingCbm","Volumen disponible","Remaining volume","m³"),..Dates("etd")]),
         new("pricing.requests","Solicitudes y SLA","Requests and SLA","/api/pricing/rate-requests/operational-report","requests","id","requestedAtUtc",PricingScopes,
             [T("id","Identificador","Identifier"),T("quoNumber","QUO","Quote"),T("status","Estado","Status"),T("priority","Prioridad","Priority"),
             B("isModification","Modificación","Modification"),T("sellerName","Vendedor","Seller"),T("clientName","Cliente","Client"),T("shipmentMode","Modalidad","Mode"),
@@ -52,7 +68,7 @@ public static class StudioCatalog
             [T("rateId","Identificador","Identifier"),T("quoNumber","QUO","Quote"),T("clientName","Cliente","Client"),T("sellerName","Vendedor","Seller"),T("shipmentMode","Modalidad","Mode"),
              T("status","Estado","Status"),T("pendingStage","Etapa","Stage"),..Dates("createdAtUtc"),D("validToUtc","Vencimiento","Expiration")]),
         new("operations.cases","Trámites","Operations cases","/api/operations/cases","paged","id","createdAtUtc",["operations.case.read"],
-            [T("id","Identificador","Identifier"),T("accountId","Cuenta ID","Account ID"),T("sourceQuoteId","Cotización ID","Quote ID"),T("idtra","IDTRA","IDTRA"),T("quoteNumber","QUO","Quote"),T("modalityCode","Modalidad","Mode"),T("apertureType","Tipo de apertura","Opening type"),
+            [T("id","Identificador","Identifier"),T("accountId","Cuenta ID","Account ID"),T("sourceQuoteId","Cotización ID","Quote ID"),T("sourceQuoteOptionId","Alternativa ID","Option ID"),T("executiveUserId","Ejecutivo ID","Executive ID"),T("assignedUserId","Operativo ID","Operator ID"),T("clientName","Cliente","Client"),T("assignedUserName","Operativo","Operator"),T("idtra","IDTRA","IDTRA"),T("quoteNumber","QUO","Quote"),T("modalityCode","Modalidad","Mode"),T("apertureType","Tipo de apertura","Opening type"),
              T("originCountryCode","País origen","Origin country"),T("destinationCountryCode","País destino","Destination country"),T("departmentCode","Departamento","Department"),
              T("departmentStatus","Estado departamento","Department status"),T("originStatusCode","Estado origen","Origin status"),T("teamName","Equipo","Team"),T("status","Estado","Status"),N("priority","Prioridad","Priority"),..Dates("createdAtUtc"),D("updatedAtUtc","Actualización","Updated")]),
         new("crm.accounts","Cuentas CRM","CRM accounts","/api/crm/accounts","paged","id","createdAt",["crm.account.read","crm.account.read-all"],
@@ -64,6 +80,8 @@ public static class StudioCatalog
             [T("id","Identificador","Identifier"),T("accountId","Cuenta ID","Account ID"),T("type","Tipo de actividad","Activity type"),T("status","Estado","Status"),
              T("outcome","Resultado","Outcome"),..Dates("createdAt"),D("scheduledStartAt","Inicio programado","Scheduled start"),D("scheduledEndAt","Fin programado","Scheduled end"),D("occurredAt","Realizada","Occurred"),N("activity_hours","Duración programada","Scheduled duration","h")]),
         Opportunities(),Opportunities("USD"),Opportunities("CRC"),Opportunities("EUR"),
+        new("operations.teams","Equipos operativos","Operations teams","/api/operations/teams","array","id","",["operations.team.read"],
+            [T("id","Identificador","Identifier"),T("departmentCode","Departamento","Department"),T("name","Equipo","Team"),B("isActive","Activo","Active"),N("memberCount","Miembros","Members"),N("availableMembers","Disponibles","Available members"),N("supervisorCount","Supervisores","Supervisors"),N("capacityPoints","Capacidad","Capacity points")]),
         Srm("suppliers","Proveedores","Suppliers","srm.supplier.read"),
         Srm("evaluations","Evaluaciones","Evaluations","srm.performance.read"),
         Srm("contracts","Contratos","Contracts","srm.contract.read"),
@@ -74,7 +92,7 @@ public static class StudioCatalog
         new("auth.roles","Roles","Roles","/api/auth/roles","pagedNumber","id","",["auth.roles.view"],
             [T("id","Identificador","Identifier"),T("name","Rol","Role"),B("isSystemRole","Sistema","System"),B("isActive","Activo","Active")]),
         new("audit.events","Eventos de auditoría","Audit events","/api/auditlogs/events","pagedNumber","id","occurredAt",["auditlogs.events.view"],
-            [T("id","Identificador","Identifier"),T("sourceService","Servicio","Service"),T("entityType","Entidad","Entity"),T("action","Acción","Action"),T("eventType","Tipo evento","Event type"),T("userName","Responsable","Actor"),B("hasError","Error","Error"),B("hasBeforeJson","Tiene antes","Has before"),B("hasAfterJson","Tiene después","Has after"),..Dates("occurredAt"),D("createdAt","Creación","Created")]),
+            [T("id","Identificador","Identifier"),T("sourceService","Servicio","Service"),T("entityType","Entidad","Entity"),T("action","Acción","Action"),T("eventType","Tipo evento","Event type"),T("userName","Responsable","Actor"),B("hasError","Error","Error"),B("hasBeforeJson","Tiene antes","Has before"),B("hasAfterJson","Tiene después","Has after"),..Dates("occurredAt"),D("createdAt","Creación","Created")],DateQuery:"audit"),
         new("storage.files","Documentos y almacenamiento","Documents and storage","/api/storage/api/v1/storage/files","pagedNumber","id","createdAt",["storage.files.view"],
             [T("id","Identificador","Identifier"),T("providerName","Proveedor almacenamiento","Storage provider"),T("providerType","Tipo proveedor","Provider type"),T("contentType","Tipo documento","Content type"),T("extension","Extensión","Extension"),T("status","Estado","Status"),T("sourceService","Servicio","Service"),T("entityType","Entidad","Entity"),N("sizeInBytes","Tamaño","Size","bytes"),N("referenceCount","Referencias","References"),N("versionCount","Versiones","Versions"),..Dates("createdAt")]),
         new("notifications.inbox","Mis notificaciones","My notifications","/api/notifications/inbox","pagedNumber","recipientId","createdAtUtc",[],
@@ -83,7 +101,7 @@ public static class StudioCatalog
             [T("id","Identificador","Identifier"),T("sourceType","Tipo fuente","Source type"),T("status","Estado","Status"),T("lastErrorCode","Código error","Error code"),N("attemptCount","Intentos","Attempts"),N("confidenceScore","Confianza","Confidence"),..Dates("createdAtUtc"),D("startedAt","Inicio","Started"),D("finishedAt","Fin","Finished"),N("processing_hours","Duración","Duration","h")]),
         new("ai.executions","Ejecuciones de IA","AI executions","/api/ai/executions","pagedNumber","id","startedAtUtc",["ai.execution.view"],
             [T("id","Identificador","Identifier"),T("profileKey","Perfil","Profile"),T("executionType","Tipo ejecución","Execution type"),T("status","Estado","Status"),T("providerType","Proveedor","Provider"),T("modelName","Modelo","Model"),T("errorCode","Código error","Error code"),
-             N("durationMilliseconds","Duración","Duration","ms"),N("inputTokens","Tokens de entrada","Input tokens") with {SourcePath="tokenUsage.inputTokens"},N("outputTokens","Tokens de salida","Output tokens") with {SourcePath="tokenUsage.outputTokens"},N("totalTokens","Tokens totales","Total tokens") with {SourcePath="tokenUsage.totalTokens"},..Dates("startedAtUtc"),D("completedAtUtc","Fin","Completed")])
+             N("durationMilliseconds","Duración","Duration","ms"),N("inputTokens","Tokens de entrada","Input tokens") with {SourcePath="tokenUsage.inputTokens"},N("outputTokens","Tokens de salida","Output tokens") with {SourcePath="tokenUsage.outputTokens"},N("totalTokens","Tokens totales","Total tokens") with {SourcePath="tokenUsage.totalTokens"},..Dates("startedAtUtc"),D("completedAtUtc","Fin","Completed")],DateQuery:"ai")
     ];
     private static StudioDataset Related(string key,string es,string en,string baseKey,params StudioRelationship[] relations)
     {
@@ -95,6 +113,8 @@ public static class StudioCatalog
     }
     private static StudioRelationship AccountRelation()=>new("crm.accounts","accountId","CRM",["displayName","customerTypeCode","categoryType","categoryCode","relationshipTypeCode","sourceCode"]);
     public static readonly StudioDataset[] All = [..Base,
+        Related("pricing.rateDetails.accounts","Cotizaciones + clientes CRM","Quotes + CRM clients","pricing.rateDetails",new StudioRelationship("crm.accounts","clientAccountId","CRM",["displayName","categoryCode","customerTypeCode","relationshipTypeCode","sourceCode"])),
+        ..new[]{"usd","crc","eur"}.Select(currency=>Related("pricing.sales."+currency+".logistics","Ventas aceptadas "+currency.ToUpperInvariant()+" + logística","Accepted sales "+currency.ToUpperInvariant()+" + logistics","pricing.sales."+currency,new StudioRelationship("pricing.rateDetails","id","Logistics",["clientAccountId","agentName","carrierName","incotermName","operationType","totalPackages","totalPallets","totalWeightKg","totalVolumeCbm","transitDays","freeDays"]))),
         Related("operations.cases.crm","Trámites + clientes CRM","Cases + CRM clients","operations.cases",AccountRelation()),
         Related("operations.cases.pricing","Trámites + cotizaciones","Cases + quotations","operations.cases",
             new StudioRelationship("pricing.quotes","sourceQuoteId","Pricing",["quoNumber","clientName","executiveName","shipmentMode","polName","poeName","podName","containerTypeName","status"])),

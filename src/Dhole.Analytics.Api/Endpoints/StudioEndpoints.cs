@@ -42,7 +42,7 @@ internal static class StudioEndpoints
             var token=deadline.Token;
             var client=factory.CreateClient("analytics-owner");
             var source=dataset.BaseDataset is null?dataset:StudioCatalog.Find(dataset.BaseDataset)!;
-            IReadOnlyList<JsonElement> rows=await LoadRows(source,StudioCatalog.Fields(h.User,source),client,gateway,authorization,token);
+            IReadOnlyList<JsonElement> rows=await LoadRows(source,StudioCatalog.Fields(h.User,source),client,gateway,authorization,token,q);
             foreach(var relation in dataset.Relationships??[])
             {
                 var target=StudioCatalog.Find(relation.Dataset)!;
@@ -66,13 +66,17 @@ internal static class StudioEndpoints
         public string Code {get;}=code;
     }
     private static async Task<IReadOnlyList<JsonElement>> LoadRows(StudioDataset dataset,StudioField[] fields,HttpClient client,Uri gateway,
-        AuthenticationHeaderValue authorization,CancellationToken token)
+        AuthenticationHeaderValue authorization,CancellationToken token,StudioQuery? query=null)
     {
             var rows=new List<JsonElement>();var seen=new HashSet<string>(StringComparer.Ordinal);int? total=null;
             for(var page=1;page<=StudioEngine.MaxRows;page++)
             {
                 var paged=dataset.Shape is "paged" or "pagedNumber";
-                var path=dataset.Path+(paged?$"?{(dataset.Shape=="pagedNumber"?"pageNumber":"page")}={page}&pageSize=100":"");
+                var parameters=new List<string>();
+                if(paged)parameters.Add($"{(dataset.Shape=="pagedNumber"?"pageNumber":"page")}={page}&pageSize=100");
+                if(dataset.FixedQuery is not null)parameters.Add(dataset.FixedQuery);
+                parameters.AddRange(DateParameters(dataset,query));
+                var path=dataset.Path+(parameters.Count>0?"?"+string.Join("&",parameters):"");
                 using var request=new HttpRequestMessage(HttpMethod.Get,new Uri(gateway,path));
                 request.Headers.Authorization=authorization;
                 request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
@@ -81,6 +85,7 @@ internal static class StudioEndpoints
                 if(!response.IsSuccessStatusCode)throw new SourceException(503,"studio.source.unavailable");
                 using var json=JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(token));
                 var root=Unwrap(json.RootElement);
+                var envelope=root;
                 if(paged)
                 {
                     if(root.ValueKind!=JsonValueKind.Object||!(root.TryGetProperty("total",out var t)||root.TryGetProperty("totalCount",out t))||!t.TryGetInt32(out var count)||count<0||
@@ -105,6 +110,7 @@ internal static class StudioEndpoints
                     // Only selected authorized fields enter the calculation or survive the source response.
                     var safe=new Dictionary<string,JsonElement>(StringComparer.Ordinal);
                     foreach(var field in fields)if(TryReadField(row,field,out var value))safe[field.Key]=value;
+                    EnrichOwnerFields(dataset,envelope,row,safe);
                     rows.Add(JsonSerializer.SerializeToElement(safe));
                 }
                 if(total is null||rows.Count==total)break;
@@ -113,6 +119,37 @@ internal static class StudioEndpoints
             if(total is not null&&rows.Count!=total)throw new SourceException(409,"studio.source.changed");
 
         return rows;
+    }
+    private static IEnumerable<string> DateParameters(StudioDataset dataset,StudioQuery? query)
+    {
+        if(query is null||dataset.DateQuery is null)yield break;
+        if(dataset.DateQuery=="commercial-approved")
+        {
+            yield return "dateType=approved";
+            if(query.From is not null)yield return "fromDate="+Uri.EscapeDataString(query.From);
+            if(query.To is not null)yield return "toDate="+Uri.EscapeDataString(query.To);
+            yield break;
+        }
+        var keys=dataset.DateQuery=="audit"?("fromUtc","toUtc"):("dateFromUtc","dateToUtc");
+        if(query.From is not null)yield return keys.Item1+"="+Uri.EscapeDataString(query.From+"T06:00:00Z");
+        if(query.To is not null&&DateOnly.TryParseExact(query.To,"yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out var end)&&end<DateOnly.MaxValue)
+            yield return keys.Item2+"="+Uri.EscapeDataString(end.AddDays(1).ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture)+"T05:59:59.9999999Z");
+    }
+    private static void EnrichOwnerFields(StudioDataset dataset,JsonElement envelope,JsonElement row,Dictionary<string,JsonElement> safe)
+    {
+        if(dataset.Key=="operations.cases"&&envelope.ValueKind==JsonValueKind.Object)
+        {
+            if(row.TryGetProperty("id",out var id)&&envelope.TryGetProperty("clientNames",out var names)&&names.ValueKind==JsonValueKind.Object&&names.TryGetProperty(id.GetString()!,out var name)&&name.ValueKind==JsonValueKind.String)safe["clientName"]=name;
+            if(row.TryGetProperty("assignedUserId",out var person)&&person.ValueKind==JsonValueKind.String&&envelope.TryGetProperty("people",out var people)&&people.ValueKind==JsonValueKind.Object&&people.TryGetProperty(person.GetString()!,out var label)&&label.ValueKind==JsonValueKind.String)safe["assignedUserName"]=label;
+        }
+        if(dataset.Key=="operations.teams"&&row.TryGetProperty("members",out var members)&&members.ValueKind==JsonValueKind.Array)
+        {
+            var list=members.EnumerateArray().Where(m=>m.ValueKind==JsonValueKind.Object).ToArray();
+            safe["memberCount"]=JsonSerializer.SerializeToElement(list.Length);
+            safe["availableMembers"]=JsonSerializer.SerializeToElement(list.Count(m=>m.TryGetProperty("isAvailable",out var a)&&a.ValueKind==JsonValueKind.True));
+            safe["supervisorCount"]=JsonSerializer.SerializeToElement(list.Count(m=>m.TryGetProperty("isSupervisor",out var a)&&a.ValueKind==JsonValueKind.True));
+            safe["capacityPoints"]=JsonSerializer.SerializeToElement(list.Sum(m=>m.TryGetProperty("capacityPoints",out var a)&&a.TryGetDecimal(out var points)?points:0m));
+        }
     }
     private static bool TryReadField(JsonElement row,StudioField field,out JsonElement value)
     {

@@ -18,7 +18,7 @@ public static class StudioEngine
             "number" => value.ValueKind==JsonValueKind.Number&&value.TryGetDecimal(out var d)?d:null,
             "boolean" => value.ValueKind is JsonValueKind.True or JsonValueKind.False?value.GetBoolean():null,
             "date" => value.ValueKind==JsonValueKind.String&&DateTimeOffset.TryParse(value.GetString(),CultureInfo.InvariantCulture,
-                DateTimeStyles.AssumeUniversal,out var date)?date.ToUniversalTime():null,
+                DateTimeStyles.AssumeUniversal,out var date)?(value.GetString()!.Length==10?new DateTimeOffset(date.Date,CrOffset):date.ToUniversalTime()):null,
             _ => value.ValueKind==JsonValueKind.String?value.GetString():value.ValueKind==JsonValueKind.Number?value.GetRawText():null
         };
     }
