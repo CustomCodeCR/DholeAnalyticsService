@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "ecosystem": "Dhole",
   "component": "DholeAnalyticsService",
-  "version": "0.7.0",
-  "ecosystemVersion": "1.158.0",
-  "releaseId": "DH-20261201-ANALYTICS-STAGING-PREVIEW",
-  "releaseStatus": "staging-preview-candidate"
+  "version": "0.8.0",
+  "ecosystemVersion": "1.159.0",
+  "releaseId": "DH-20261201-ANALYTICS-VISUAL-BUILDER",
+  "releaseStatus": "candidate-ci-staging-pending"
 }

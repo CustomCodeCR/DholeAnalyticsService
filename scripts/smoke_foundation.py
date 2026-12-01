@@ -24,11 +24,11 @@ env = dict(os.environ, Postgres__ConnectionString="Host=127.0.0.1;Port=5432;Data
            ASPNETCORE_ENVIRONMENT="Production")
 expected = json.loads(Path("version.json").read_text())["version"]
 
-def token(scope):
+def token(scope, subject=None):
     def enc(data):
         return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
     header = enc(json.dumps({"alg":"HS256","typ":"JWT"}).encode())
-    claims = enc(json.dumps({"iss":issuer,"aud":audience,"sub":str(uuid.uuid4()),
+    claims = enc(json.dumps({"iss":issuer,"aud":audience,"sub":subject or str(uuid.uuid4()),
         "jti":str(uuid.uuid4()),"exp":int(time.time())+120,"scope":scope}).encode())
     signing = header + "." + claims
     return signing + "." + enc(hmac.new(secret.encode(),signing.encode(),hashlib.sha256).digest())
@@ -57,6 +57,10 @@ def start_api():
     return subprocess.Popen(["dotnet","Dhole.Analytics.Api.dll"], env=env,
         cwd="src/Dhole.Analytics.Api/bin/Release/net10.0")
 
+workspace_owner = str(uuid.uuid4())
+other_owner = str(uuid.uuid4())
+dashboard_id = str(uuid.uuid4())
+widget_id = str(uuid.uuid4())
 for attempt in range(2):
     process = start_api()
     try:
@@ -116,6 +120,25 @@ for attempt in range(2):
         assert code == 200 and float(json.loads(body)["value"]) == 25 and json.loads(body)["sampleData"] is True
         assert request(formula_path, formula_token, {"expression":"SUM(hidden_salary)"})[0] == 400
         print("PASS formula preview: real engine, synthetic rows, authorization, restricted fields")
+        workspace_path = "/api/analytics/workspace"
+        workspace_token = token("analytics.dashboard.view analytics.dashboard.create analytics.dashboard.edit analytics.dashboard.delete", workspace_owner)
+        outsider = token("analytics.dashboard.view", other_owner)
+        readonly_owner = token("analytics.dashboard.view", workspace_owner)
+        assert request(workspace_path)[0] == 401
+        assert request(workspace_path, token("pricing.view"))[0] == 403
+        doc = {"dashboards":[{"id":dashboard_id,"name":"Ventas","from":None,"to":None,"widgets":[
+            {"id":widget_id,"metric":"pricing.sales.count","kind":"kpi","group":"none","size":"small","title":None}]}]}
+        if attempt == 0:
+            assert request(workspace_path, readonly_owner, {"expectedRevision":0,"document":doc})[0] == 403
+            code, body = request(workspace_path, workspace_token, {"expectedRevision":0,"document":doc})
+            assert code == 200 and json.loads(body)["revision"] == 1
+            assert request(workspace_path, workspace_token, {"expectedRevision":0,"document":doc})[0] == 409
+            assert request(workspace_path, readonly_owner, {"expectedRevision":1,"document":{"dashboards":[]}})[0] == 403
+        code, body = request(workspace_path, workspace_token)
+        assert code == 200 and json.loads(body)["document"]["dashboards"][0]["id"] == dashboard_id
+        code, body = request(workspace_path, outsider)
+        assert code == 200 and json.loads(body)["document"]["dashboards"] == []
+        print("PASS workspace: owner isolation, persistence, scope checks, concurrency")
         if attempt == 1:
             worker = subprocess.Popen(["dotnet","Dhole.Analytics.Workers.dll"], env=env,
                 cwd="src/Dhole.Analytics.Workers/bin/Release/net10.0")

@@ -1,3 +1,4 @@
+using Dhole.Analytics.Persistence.Dashboards;
 using Dhole.Analytics.Persistence.Ingestion;
 using Dhole.Analytics.Persistence.Catalog;
 using CustomCodeFramework.Messaging.Inbox;
@@ -12,5 +13,6 @@ public sealed class ServiceDbContext(DbContextOptions<ServiceDbContext> options)
  public DbSet<PricingSaleCurrentRow> PricingSalesCurrent => Set<PricingSaleCurrentRow>();
  public DbSet<PricingSaleRevisionRow> PricingSaleRevisions => Set<PricingSaleRevisionRow>();
  public DbSet<PricingSaleReceiptRow> PricingSaleReceipts => Set<PricingSaleReceiptRow>();
- protected override void OnModelCreating(ModelBuilder modelBuilder) {modelBuilder.HasDefaultSchema("analytics"); base.OnModelCreating(modelBuilder); modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration()); modelBuilder.ApplyConfiguration(new InboxMessageConfiguration());modelBuilder.ApplyConfiguration(new CatalogRevisionConfiguration());modelBuilder.ApplyConfiguration(new PricingSaleCurrentRowConfiguration());modelBuilder.ApplyConfiguration(new PricingSaleRevisionRowConfiguration());modelBuilder.ApplyConfiguration(new PricingSaleReceiptRowConfiguration());}
+ public DbSet<DashboardWorkspaceRow> DashboardWorkspaces => Set<DashboardWorkspaceRow>();
+ protected override void OnModelCreating(ModelBuilder modelBuilder) {modelBuilder.HasDefaultSchema("analytics"); base.OnModelCreating(modelBuilder); modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration()); modelBuilder.ApplyConfiguration(new InboxMessageConfiguration());modelBuilder.ApplyConfiguration(new CatalogRevisionConfiguration());modelBuilder.ApplyConfiguration(new DashboardWorkspaceConfiguration());modelBuilder.ApplyConfiguration(new PricingSaleCurrentRowConfiguration());modelBuilder.ApplyConfiguration(new PricingSaleRevisionRowConfiguration());modelBuilder.ApplyConfiguration(new PricingSaleReceiptRowConfiguration());}
 }
