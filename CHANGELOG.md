@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.1.3] - 2026-11-30
+- Register UTC clock and restricted worker identity following DholeConfigService. Fix dependency injection failure identified by the new real startup test.
+
 ## [0.1.2] - 2026-11-30
 - Verify PostgreSQL migrations and Redis readiness, exercise real API startup/restart and JWT scopes in CI, provision only the environment-isolated Analytics database and verify anonymous denial on deployment.
 

@@ -1,3 +1,5 @@
+using CustomCodeFramework.Core.Abstractions;
+using Dhole.Analytics.Infrastructure.Time;
 using CustomCodeFramework.Api.DependencyInjection;
 using CustomCodeFramework.Api.Swagger;
 using Dhole.Analytics.Application;
@@ -10,6 +12,7 @@ var version = typeof(Program).Assembly.GetName().Version!.ToString(3);
 var builder = WebApplication.CreateBuilder(args);
 foreach (var key in new[]{"Postgres:ConnectionString","Redis:ConnectionString","Auth:Jwt:SecretKey"}) if(string.IsNullOrWhiteSpace(builder.Configuration[key])) throw new InvalidOperationException($"Missing configuration: {key}");
 builder.Services.AddCustomCodeApiWithSwagger(title:"Dhole Analytics Service",version:"v1");
+builder.Services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
 builder.Services.AddApplication();builder.Services.AddPersistence(builder.Configuration);builder.Services.AddInfrastructure(builder.Configuration);
 var app=builder.Build();app.UseCustomCodeApi();if(app.Environment.IsDevelopment())app.UseCustomCodeSwagger();app.UseAuthentication();app.UseAuthorization();
 using(var scope=app.Services.CreateScope()){await scope.ServiceProvider.GetRequiredService<ServiceDbContext>().Database.MigrateAsync();}
