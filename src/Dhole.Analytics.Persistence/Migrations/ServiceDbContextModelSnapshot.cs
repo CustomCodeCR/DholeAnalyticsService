@@ -48,6 +48,61 @@ namespace Dhole.Analytics.Persistence.Migrations
                     b.ToTable("catalog_revisions", "analytics");
                 });
 
+            modelBuilder.Entity("Dhole.Analytics.Persistence.Ingestion.PricingSaleCurrentRow", b =>
+                {
+                    b.Property<Guid>("CompanyId").HasColumnType("uuid").HasColumnName("company_id");
+                    b.Property<Guid>("SaleId").HasColumnType("uuid").HasColumnName("sale_id");
+                    b.Property<long>("AggregateVersion").IsConcurrencyToken().HasColumnType("bigint").HasColumnName("aggregate_version");
+                    b.Property<Guid>("AcceptedOptionId").HasColumnType("uuid").HasColumnName("accepted_option_id");
+                    b.Property<DateTimeOffset>("OriginalAcceptedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("original_accepted_at_utc");
+                    b.Property<DateTimeOffset>("BusinessUpdatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("business_updated_at_utc");
+                    b.Property<bool>("IsReportableSale").HasColumnType("boolean").HasColumnName("is_reportable_sale");
+                    b.Property<decimal>("SaleUsd").HasColumnType("numeric").HasColumnName("sale_usd");
+                    b.Property<decimal>("CostUsd").HasColumnType("numeric").HasColumnName("cost_usd");
+                    b.Property<decimal>("UtilityUsd").HasColumnType("numeric").HasColumnName("utility_usd");
+                    b.Property<decimal>("SaleCrc").HasColumnType("numeric").HasColumnName("sale_crc");
+                    b.Property<decimal>("CostCrc").HasColumnType("numeric").HasColumnName("cost_crc");
+                    b.Property<decimal>("UtilityCrc").HasColumnType("numeric").HasColumnName("utility_crc");
+                    b.Property<DateTimeOffset>("IngestedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("ingested_at_utc");
+                    b.HasKey("CompanyId", "SaleId").HasName("p_k_pricing_sales_current");
+                    b.HasIndex("CompanyId", "OriginalAcceptedAtUtc");
+                    b.ToTable("pricing_sales_current", "analytics");
+                });
+
+            modelBuilder.Entity("Dhole.Analytics.Persistence.Ingestion.PricingSaleRevisionRow", b =>
+                {
+                    b.Property<Guid>("CompanyId").HasColumnType("uuid").HasColumnName("company_id");
+                    b.Property<Guid>("SaleId").HasColumnType("uuid").HasColumnName("sale_id");
+                    b.Property<long>("AggregateVersion").HasColumnType("bigint").HasColumnName("aggregate_version");
+                    b.Property<Guid>("AcceptedOptionId").HasColumnType("uuid").HasColumnName("accepted_option_id");
+                    b.Property<DateTimeOffset>("OriginalAcceptedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("original_accepted_at_utc");
+                    b.Property<DateTimeOffset>("BusinessUpdatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("business_updated_at_utc");
+                    b.Property<bool>("IsReportableSale").HasColumnType("boolean").HasColumnName("is_reportable_sale");
+                    b.Property<decimal>("SaleUsd").HasColumnType("numeric").HasColumnName("sale_usd");
+                    b.Property<decimal>("CostUsd").HasColumnType("numeric").HasColumnName("cost_usd");
+                    b.Property<decimal>("UtilityUsd").HasColumnType("numeric").HasColumnName("utility_usd");
+                    b.Property<decimal>("SaleCrc").HasColumnType("numeric").HasColumnName("sale_crc");
+                    b.Property<decimal>("CostCrc").HasColumnType("numeric").HasColumnName("cost_crc");
+                    b.Property<decimal>("UtilityCrc").HasColumnType("numeric").HasColumnName("utility_crc");
+                    b.Property<DateTimeOffset>("IngestedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("ingested_at_utc");
+                    b.HasKey("CompanyId", "SaleId", "AggregateVersion").HasName("p_k_pricing_sale_revisions");
+
+                    b.ToTable("pricing_sale_revisions", "analytics");
+                });
+
+            modelBuilder.Entity("Dhole.Analytics.Persistence.Ingestion.PricingSaleReceiptRow", b =>
+                {
+                    b.Property<Guid>("EventId").HasColumnType("uuid").HasColumnName("event_id");
+                    b.Property<Guid>("CompanyId").HasColumnType("uuid").HasColumnName("company_id");
+                    b.Property<Guid>("SaleId").HasColumnType("uuid").HasColumnName("sale_id");
+                    b.Property<long>("AggregateVersion").HasColumnType("bigint").HasColumnName("aggregate_version");
+                    b.Property<string>("SnapshotHash").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)").HasColumnName("snapshot_hash");
+                    b.Property<DateTimeOffset>("IngestedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("ingested_at_utc");
+                    b.HasKey("EventId").HasName("p_k_pricing_sale_receipts");
+
+                    b.ToTable("pricing_sale_receipts", "analytics");
+                });
+
             modelBuilder.Entity("CustomCodeFramework.Messaging.Inbox.InboxMessage", b =>
                 {
                     b.Property<Guid>("Id")

@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "ecosystem": "Dhole",
   "component": "DholeAnalyticsService",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "ecosystemVersion": "1.154.0",
-  "releaseId": "DH-20261130-ANALYTICS-SEMANTIC-CATALOG",
+  "releaseId": "DH-20261130-ANALYTICS-CORE",
   "releaseStatus": "candidate-incomplete"
 }

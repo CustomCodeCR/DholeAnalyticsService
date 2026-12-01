@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.4.0] - 2026-11-30 (incomplete candidate)
+- Add proposed typed Pricing sale snapshot V1, durable versioned projection, receipt, Inbox/Outbox transaction and real PostgreSQL regression tests. No producer or stream consumption enabled; publication pending reconciliation.
+
 ## [0.3.0] - 2026-11-30 (incomplete candidate)
 - Persist immutable catalog draft revisions with optimistic concurrency, CQRS metadata and admin routes, permission-filtered discovery, and transactional minimal Outbox invalidation. Add actual API/DB restart, denial and conflict tests. Publication and business-data projections remain disabled pending source evidence.
 
