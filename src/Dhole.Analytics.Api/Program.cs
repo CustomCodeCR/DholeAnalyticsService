@@ -15,6 +15,8 @@ foreach (var key in new[]{"Postgres:ConnectionString","Redis:ConnectionString","
 builder.Services.AddCustomCodeApiWithSwagger(title:"Dhole Analytics Service",version:"v1");
 builder.Services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
 builder.Services.AddApplication();builder.Services.AddPersistence(builder.Configuration);builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddHttpClient("analytics-owner", client => { client.Timeout=TimeSpan.FromSeconds(20); client.MaxResponseContentBufferSize=16*1024*1024; })
+    .ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler { AllowAutoRedirect=false, UseCookies=false });
 var app=builder.Build();app.UseCustomCodeApi();if(app.Environment.IsDevelopment())app.UseCustomCodeSwagger();app.UseAuthentication();app.UseAuthorization();
 using(var scope=app.Services.CreateScope()){await scope.ServiceProvider.GetRequiredService<ServiceDbContext>().Database.MigrateAsync();}
 app.MapGet("/health", async (ServiceDbContext db, IServiceProvider services, CancellationToken ct) =>
@@ -37,4 +39,5 @@ app.MapGet("/api/analytics/status",(HttpContext context)=>AnalyticsAuthorization
 app.MapCatalogEndpoints();
 app.MapPreviewEndpoints();
 app.MapDashboardEndpoints();
+app.MapStudioEndpoints();
 app.Run();

@@ -1,11 +1,12 @@
 using System.Security.Claims;
+using Dhole.Analytics.Application.Studio;
 using CustomCodeFramework.Cqrs.Commands;
 using CustomCodeFramework.Cqrs.Queries;
 
 namespace Dhole.Analytics.Application.Dashboards;
 
 public sealed record DashboardWidget(Guid Id, string Metric, string Kind, string Group, string Size, string? Title,
-    string? FilterGroup = null, string? FilterValue = null, string? Sort = null, int? Limit = null);
+    string? FilterGroup = null, string? FilterValue = null, string? Sort = null, int? Limit = null, StudioQuery? Query = null);
 public sealed record DashboardLayout(Guid Id, string Name, string? From, string? To, IReadOnlyList<DashboardWidget> Widgets);
 public sealed record WorkspaceDocument(IReadOnlyList<DashboardLayout> Dashboards);
 public sealed record DashboardWorkspace(long Revision, WorkspaceDocument Document);
@@ -58,7 +59,18 @@ public static class WorkspacePolicy
                 d.From is not null && d.To is not null && string.CompareOrdinal(d.From, d.To) > 0) return false;
             foreach (var w in d.Widgets)
             {
-                if (w is null || w.Id == Guid.Empty || !ids.Add(w.Id) || !Metrics.Contains(w.Metric) ||
+                if (w is null || w.Id == Guid.Empty || !ids.Add(w.Id)) return false;
+                if (w.Metric == "studio")
+                {
+                    if (!StudioCatalog.ValidShape(w.Query) || w.Query!.From is not null || w.Query.To is not null ||
+                        w.Kind is not ("kpi" or "bar" or "table" or "line" or "doughnut") ||
+                        w.Size is not ("compact" or "small" or "medium" or "wide") || (w.Title?.Length ?? 0) > 120 ||
+                        (w.Kind == "kpi") != (w.Query.Dimensions.Length == 0) ||
+                        w.Kind == "doughnut" && w.Query.Measures.Length != 1 || w.Group != "none" ||
+                        w.FilterGroup is not null || w.FilterValue is not null || w.Sort is not null || w.Limit is not null) return false;
+                    continue;
+                }
+                if (w.Query is not null || !Metrics.Contains(w.Metric) ||
                     w.Kind is not ("kpi" or "bar" or "table" or "line" or "doughnut") || !GroupAllowed(w.Metric, w.Group) ||
                     w.Size is not ("compact" or "small" or "medium" or "wide") || (w.Title?.Length ?? 0) > 120 ||
                     (w.Kind == "kpi") != (w.Group == "none") ||
@@ -104,5 +116,5 @@ public sealed class SaveWorkspaceHandler(IDashboardWorkspaceStore store) : IComm
         return saved is null ? new("conflict", null) : new("saved", saved);
     }
     private static bool Same(DashboardLayout a, DashboardLayout b) => a.Id == b.Id && a.Name == b.Name &&
-        a.From == b.From && a.To == b.To && a.Widgets.SequenceEqual(b.Widgets);
+        a.From == b.From && a.To == b.To && System.Text.Json.JsonSerializer.Serialize(a.Widgets) == System.Text.Json.JsonSerializer.Serialize(b.Widgets);
 }
