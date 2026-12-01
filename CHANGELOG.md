@@ -1,3 +1,7 @@
+## [0.9.2] - 2026-12-01
+
+- Define the staging deploy job cache switch explicitly. Fix the observed unset variable before container replacement; retain readiness and SLO reporting.
+
 ## [0.9.1] - 2026-12-01
 
 - Optimize staging image builds using warm cache, bounded predeployment build and 300-second SLO measurement. Preserve report designer, migrations and readiness.
