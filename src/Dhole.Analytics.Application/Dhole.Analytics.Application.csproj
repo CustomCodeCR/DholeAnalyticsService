@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup><ItemGroup><PackageReference Include="CustomCodeFramework.Cqrs" Version="0.2.0" />
+<PackageReference Include="CustomCodeFramework.Validation" Version="0.2.0" />
+<PackageReference Include="CustomCodeFramework.Core" Version="0.2.0" /><ProjectReference Include="../Dhole.Analytics.Domain/Dhole.Analytics.Domain.csproj" />
+<ProjectReference Include="../Dhole.Analytics.Contracts/Dhole.Analytics.Contracts.csproj" /></ItemGroup></Project>

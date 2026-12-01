@@ -1,0 +1,7 @@
+<Solution><Project Path="src/Dhole.Analytics.Api/Dhole.Analytics.Api.csproj" />
+<Project Path="src/Dhole.Analytics.Application/Dhole.Analytics.Application.csproj" />
+<Project Path="src/Dhole.Analytics.Domain/Dhole.Analytics.Domain.csproj" />
+<Project Path="src/Dhole.Analytics.Contracts/Dhole.Analytics.Contracts.csproj" />
+<Project Path="src/Dhole.Analytics.Infrastructure/Dhole.Analytics.Infrastructure.csproj" />
+<Project Path="src/Dhole.Analytics.Persistence/Dhole.Analytics.Persistence.csproj" />
+<Project Path="src/Dhole.Analytics.Workers/Dhole.Analytics.Workers.csproj" /><Project Path="tests/Dhole.Analytics.UnitTests/Dhole.Analytics.UnitTests.csproj" /></Solution>

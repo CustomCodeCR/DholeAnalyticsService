@@ -1,10 +1,2 @@
 # DholeAnalyticsService
-
-Servicio de analítica del ecosistema DHOLE.
-
-## Ramas
-
-- `develop`: integración y staging.
-- `master`: producción; despliegue sujeto a autorización.
-
-Este repositorio se encuentra en fase de inicialización, sin release publicado.
+Foundation candidate modeled on DholeConfigService. API, Application, Domain, Contracts, Infrastructure, Persistence and Workers. PostgreSQL database `dhole_analytics` in each isolated environment; Redis messaging. API readiness and protected status only. No dashboards, data consumption or SignalR delivery yet. Before deployment: create database, grant package access, pass CI and staging checks, configure compose and Auth/Gateway. Never store secrets in Git.
