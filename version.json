@@ -2,8 +2,9 @@
   "schemaVersion": 1,
   "ecosystem": "Dhole",
   "component": "DholeAnalyticsService",
-  "version": "0.9.0",
-  "ecosystemVersion": "1.160.0",
-  "releaseId": "DH-20261201-ANALYTICS-REPORT-DESIGNER",
-  "releaseStatus": "candidate-ci-staging-pending"
+  "version": "0.9.1",
+  "ecosystemVersion": "1.160.1",
+  "releaseId": "DH-20261201-DEPLOYMENT-SLO",
+  "releaseStatus": "candidate-ci-staging-pending",
+  "businessReleaseId": "DH-20261201-DEPLOYMENT-SLO"
 }
