@@ -1,3 +1,7 @@
+## [0.9.1] - 2026-12-01
+
+- Optimize staging image builds using warm cache, bounded predeployment build and 300-second SLO measurement. Preserve report designer, migrations and readiness.
+
 ## [0.9.0] - 2026-12-01
 
 - Extend private dashboard layouts with authorized report metrics, compatible dimensions, widget filters, sorting, limits, chart kinds and responsive sizes. Existing layouts remain readable; source rows remain with their owner. Candidate pending CI and staging.
