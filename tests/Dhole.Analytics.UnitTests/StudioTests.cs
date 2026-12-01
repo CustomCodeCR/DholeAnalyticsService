@@ -31,7 +31,7 @@ public class StudioTests
         Assert.IsTrue(fields.Any(f=>f.Key=="totalSaleAmount"));
         Assert.IsFalse(fields.Any(f=>f.Key=="totalCostAmount"));
         var q=new StudioQuery(d.Key,[],[new("Cost","SUM(totalCostAmount)")]);
-        Assert.ThrowsException<FormulaException>(()=>StudioEngine.Execute(q,d,fields,[],default));
+        Assert.ThrowsExactly<FormulaException>(()=>StudioEngine.Execute(q,d,fields,[],default));
     }
     [TestMethod]
     public void RejectUnknownDatasetAndUnboundedGroups()
