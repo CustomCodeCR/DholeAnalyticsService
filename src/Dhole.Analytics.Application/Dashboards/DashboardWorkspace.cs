@@ -8,7 +8,7 @@ namespace Dhole.Analytics.Application.Dashboards;
 public sealed record DashboardWidget(Guid Id, string Metric, string Kind, string Group, string Size, string? Title,
     string? FilterGroup = null, string? FilterValue = null, string? Sort = null, int? Limit = null, StudioQuery? Query = null);
 public sealed record DashboardLayout(Guid Id, string Name, string? From, string? To, IReadOnlyList<DashboardWidget> Widgets);
-public sealed record WorkspaceDocument(IReadOnlyList<DashboardLayout> Dashboards);
+public sealed record WorkspaceDocument(IReadOnlyList<DashboardLayout> Dashboards, Guid? HomeDashboardId = null);
 public sealed record DashboardWorkspace(long Revision, WorkspaceDocument Document);
 public sealed record SaveWorkspaceRequest(long ExpectedRevision, WorkspaceDocument Document);
 public sealed record SaveWorkspaceResult(string Status, DashboardWorkspace? Workspace);
@@ -49,7 +49,7 @@ public static class WorkspacePolicy
     }
     public static bool Valid(WorkspaceDocument? doc)
     {
-        if (doc?.Dashboards is null || doc.Dashboards.Count > 30) return false;
+        if (doc?.Dashboards is null || doc.Dashboards.Count > 30 || doc.HomeDashboardId is { } home && !doc.Dashboards.Any(d=>d?.Id==home)) return false;
         var ids = new HashSet<Guid>();
         foreach (var d in doc.Dashboards)
         {

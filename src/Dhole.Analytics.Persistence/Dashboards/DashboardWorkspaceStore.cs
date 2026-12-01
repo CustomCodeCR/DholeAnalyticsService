@@ -46,6 +46,7 @@ public sealed class DashboardWorkspaceStore(ServiceDbContext db) : IDashboardWor
         row.Revision = checked(revision + 1);
         row.DocumentJson = JsonSerializer.Serialize(document, JsonOptions);
         row.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        db.DashboardWorkspaceRevisions.Add(new DashboardWorkspaceRevisionRow {OwnerId=owner,Revision=row.Revision,DocumentJson=row.DocumentJson,SavedAtUtc=row.UpdatedAtUtc});
         // Only a minimal invalidation; never publish the layout or source values.
         db.OutboxMessages.Add(new OutboxMessage {
             EventId = Guid.NewGuid(), EventName = "analytics.workspace.changed.v1", EventType = "analytics.workspace.changed.v1",
