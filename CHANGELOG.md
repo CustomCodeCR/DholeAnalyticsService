@@ -1,3 +1,7 @@
+## [0.15.0] - 2026-12-01
+
+- Formula engine: AVG_IF, MIN_IF and MAX_IF in both the bounded interpreter and incremental aggregate planner; preserve authorization, units, null semantics, and condition type checks. Add parity and 9,000-row regression coverage. Candidate pending CI and staging.
+
 ## [0.14.0] - 2026-12-01
 
 - Stream supported aggregate formulas across approved many-to-one relations with bounded owner-authorized reference indexes (20k per edge, 40k total), existing fact row budget, strict duplicate detection and unique unmatched coverage; preserve existing inner/left semantics. Add regression coverage beyond 5,000 facts. Candidate pending CI and staging.

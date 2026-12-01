@@ -16,7 +16,7 @@ public static class FormulaEngine
         IReadOnlyList<IReadOnlyDictionary<string, object?>> Rows, Budget Budget);
     private sealed record Bound(FormulaType Type, Func<Frame, object?> Evaluate, bool ZeroLiteral = false);
     private static readonly HashSet<string> Aggregates = new(StringComparer.Ordinal)
-    { "SUM", "AVG", "COUNT", "COUNT_DISTINCT", "COUNT_IF", "SUM_IF", "MIN", "MAX", "MEDIAN", "PERCENTILE" };
+    { "SUM", "AVG", "COUNT", "COUNT_DISTINCT", "COUNT_IF", "SUM_IF", "AVG_IF", "MIN_IF", "MAX_IF", "MIN", "MAX", "MEDIAN", "PERCENTILE" };
 
     public static CompiledFormula Compile(string expression, IReadOnlyDictionary<string, FormulaType> authorizedFields,
         FormulaMode mode, FormulaLimits? configuredLimits = null)
@@ -192,11 +192,11 @@ public static class FormulaEngine
                         if (context != FormulaMode.Aggregate) throw new FormulaException("formula.aggregate.context");
                         var args = call.Arguments.Select(x => Bind(x, FormulaMode.Record, depth + 1)).ToArray();
                         if (call.Name == "COUNT") Arity(args, 0, 1);
-                        else if (call.Name is "PERCENTILE" or "SUM_IF") Arity(args, 2, 2);
+                        else if (call.Name is "PERCENTILE" or "SUM_IF" or "AVG_IF" or "MIN_IF" or "MAX_IF") Arity(args, 2, 2);
                         else Arity(args, 1, 1);
                         if (call.Name == "COUNT_IF") Require(args[0], FormulaKind.Boolean);
-                        if (call.Name == "SUM_IF") Require(args[1], FormulaKind.Boolean);
-                        if (call.Name is "SUM" or "SUM_IF" or "AVG" or "MIN" or "MAX" or "MEDIAN" or "PERCENTILE") Require(args[0], FormulaKind.Number);
+                        if (call.Name is "SUM_IF" or "AVG_IF" or "MIN_IF" or "MAX_IF") Require(args[1], FormulaKind.Boolean);
+                        if (call.Name is "SUM" or "SUM_IF" or "AVG" or "AVG_IF" or "MIN" or "MIN_IF" or "MAX" or "MAX_IF" or "MEDIAN" or "PERCENTILE") Require(args[0], FormulaKind.Number);
                         decimal fraction = 0.5m;
                         if (call.Name == "PERCENTILE")
                         {
@@ -213,7 +213,7 @@ public static class FormulaEngine
                             foreach (var row in f.Rows)
                             {
                                 f.Budget.Tick();
-                                if(call.Name=="SUM_IF"&&args[1].Evaluate(new(row, [], f.Budget)) is not true)continue;
+                                if((call.Name is "SUM_IF" or "AVG_IF" or "MIN_IF" or "MAX_IF")&&args[1].Evaluate(new(row, [], f.Budget)) is not true)continue;
                                 var value = args[0].Evaluate(new(row, [], f.Budget));
                                 if (value is not null) values.Add(value);
                             }
@@ -223,9 +223,9 @@ public static class FormulaEngine
                             if (values.Count == 0) return null;
                             var numbers = values.Cast<decimal>().ToArray();
                             if (call.Name is "SUM" or "SUM_IF") return numbers.Sum();
-                            if (call.Name == "AVG") return numbers.Average();
-                            if (call.Name == "MIN") return numbers.Min();
-                            if (call.Name == "MAX") return numbers.Max();
+                            if (call.Name is "AVG" or "AVG_IF") return numbers.Average();
+                            if (call.Name is "MIN" or "MIN_IF") return numbers.Min();
+                            if (call.Name is "MAX" or "MAX_IF") return numbers.Max();
                             Array.Sort(numbers);
                             var rank = fraction * (numbers.Length - 1);
                             var low = (int)decimal.Floor(rank); var high = (int)decimal.Ceiling(rank);

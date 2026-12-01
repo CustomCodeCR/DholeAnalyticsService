@@ -45,18 +45,18 @@ public static class StudioGuidedAggregation
             }
             if(value is not decimal number)throw new FormulaException("studio.measure.number");
             count++;
-            if(plan.Op is "SUM" or "SUM_IF" or "AVG")sum+=number;
-            if(plan.Op=="MIN"&&(!min.HasValue||number<min.Value))min=number;
-            if(plan.Op=="MAX"&&(!max.HasValue||number>max.Value))max=number;
+            if(plan.Op is "SUM" or "SUM_IF" or "AVG" or "AVG_IF")sum+=number;
+            if((plan.Op is "MIN" or "MIN_IF")&&(!min.HasValue||number<min.Value))min=number;
+            if((plan.Op is "MAX" or "MAX_IF")&&(!max.HasValue||number>max.Value))max=number;
         }
         public decimal? Result(string op)=>op switch
         {
             "COUNT" or "COUNT_IF"=>count,
             "COUNT_DISTINCT"=>distinct?.Count??0,
             "SUM" or "SUM_IF"=>count==0?null:sum,
-            "AVG"=>count==0?null:sum/count,
-            "MIN"=>min,
-            "MAX"=>max,
+            "AVG" or "AVG_IF"=>count==0?null:sum/count,
+            "MIN" or "MIN_IF"=>min,
+            "MAX" or "MAX_IF"=>max,
             _=>throw new FormulaException("studio.query.invalid")
         };
     }
@@ -81,13 +81,13 @@ public static class StudioGuidedAggregation
                 if(node is not CallExpr call)throw new FormulaException("studio.streaming.unsupported");
                 if(call.Name is "SAFE_DIVIDE" or "ABS" or "ROUND")
                     return call with {Arguments=call.Arguments.Select(Rewrite).ToArray()};
-                if(call.Name is not ("COUNT" or "COUNT_IF" or "COUNT_DISTINCT" or "SUM" or "SUM_IF" or "AVG" or "MIN" or "MAX")||leaves.Count>=MaxLeaves)
+                if(call.Name is not ("COUNT" or "COUNT_IF" or "COUNT_DISTINCT" or "SUM" or "SUM_IF" or "AVG" or "AVG_IF" or "MIN" or "MIN_IF" or "MAX" or "MAX_IF")||leaves.Count>=MaxLeaves)
                     throw new FormulaException("studio.streaming.unsupported");
                 var type=FormulaEngine.CompileAst(call,registry,FormulaMode.Aggregate,Limits).ResultType;
                 var argument=call.Arguments.FirstOrDefault();
                 var field=argument is FieldExpr f?f.Key:null;
                 var compiled=argument is not null&&field is null?FormulaEngine.CompileAst(argument,registry,FormulaMode.Record,Limits):null;
-                var condition=call.Name=="SUM_IF"?FormulaEngine.CompileAst(call.Arguments[1],registry,FormulaMode.Record,Limits):null;
+                var condition=(call.Name is "SUM_IF" or "AVG_IF" or "MIN_IF" or "MAX_IF")?FormulaEngine.CompileAst(call.Arguments[1],registry,FormulaMode.Record,Limits):null;
                 var key="__aggregate"+leaves.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 leaves.Add(new(call.Name,key,field,compiled,condition,type));
                 return new FieldExpr(key);
