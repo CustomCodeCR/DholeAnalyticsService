@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Net.Http.Json;
 using System.Net;
 using System.Net.Http.Headers;
@@ -44,6 +45,12 @@ internal static class StudioEndpoints
             var client=factory.CreateClient("analytics-owner");
             if(OperationsStageQuery.Supports(q))return Results.Ok(await QueryOperationsStages(client,gateway,authorization,q,token));
             var source=dataset.BaseDataset is null?dataset:StudioCatalog.Find(dataset.BaseDataset)!;
+            if(StudioGuidedAggregation.Supports(q,dataset,fields))
+            {
+                var maxRows=Math.Clamp(config.GetValue("Analytics:GuidedMaxRows",100000),StudioEngine.MaxRows,StudioGuidedAggregation.HardMaxRows);
+                var stream=StreamRows(source,fields,client,gateway,authorization,token,q,maxRows);
+                return Results.Ok(await StudioGuidedAggregation.ExecuteAsync(q,dataset,fields,stream,maxRows,token));
+            }
             IReadOnlyList<JsonElement> rows=await LoadRows(source,StudioCatalog.Fields(h.User,source),client,gateway,authorization,token,q);
             var baseCount=rows.Count;
             foreach(var relation in dataset.Relationships??[])
@@ -85,8 +92,16 @@ internal static class StudioEndpoints
     private static async Task<IReadOnlyList<JsonElement>> LoadRows(StudioDataset dataset,StudioField[] fields,HttpClient client,Uri gateway,
         AuthenticationHeaderValue authorization,CancellationToken token,StudioQuery? query=null)
     {
-            var rows=new List<JsonElement>();var seen=new HashSet<string>(StringComparer.Ordinal);int? total=null;
-            for(var page=1;page<=StudioEngine.MaxRows;page++)
+        var rows=new List<JsonElement>();
+        await foreach(var row in StreamRows(dataset,fields,client,gateway,authorization,token,query,StudioEngine.MaxRows))
+            rows.Add(row);
+        return rows;
+    }
+    private static async IAsyncEnumerable<JsonElement> StreamRows(StudioDataset dataset,StudioField[] fields,HttpClient client,Uri gateway,
+        AuthenticationHeaderValue authorization,[EnumeratorCancellation] CancellationToken token,StudioQuery? query,int maxRows)
+    {
+            var read=0;var seen=new HashSet<string>(StringComparer.Ordinal);int? total=null;
+            for(var page=1;page<=maxRows;page++)
             {
                 var paged=dataset.Shape is "paged" or "pagedNumber";
                 var parameters=new List<string>();
@@ -107,7 +122,7 @@ internal static class StudioEndpoints
                 {
                     if(root.ValueKind!=JsonValueKind.Object||!(root.TryGetProperty("total",out var t)||root.TryGetProperty("totalCount",out t))||!t.TryGetInt32(out var count)||count<0||
                         !root.TryGetProperty("items",out var items)||items.ValueKind!=JsonValueKind.Array)throw new SourceException(503,"studio.source.contract");
-                    if(count>StudioEngine.MaxRows)throw new SourceException(400,"studio.source.row-limit");
+                    if(count>maxRows)throw new SourceException(400,"studio.source.row-limit");
                     if(total is not null&&total!=count)throw new SourceException(409,"studio.source.changed");
                     total=count;root=items;
                 }
@@ -118,24 +133,22 @@ internal static class StudioEndpoints
                 }
                 else if(root.ValueKind==JsonValueKind.Object&&root.TryGetProperty("items",out var list))root=list;
                 if(root.ValueKind!=JsonValueKind.Array)throw new SourceException(503,"studio.source.contract");
-                var before=rows.Count;
+                var before=read;
                 foreach(var row in root.EnumerateArray())
                 {
                     if(row.ValueKind!=JsonValueKind.Object||!row.TryGetProperty(dataset.Identity,out var id)||id.ValueKind!=JsonValueKind.String||
                         string.IsNullOrWhiteSpace(id.GetString())||!seen.Add(id.GetString()!))throw new SourceException(409,"studio.source.changed");
-                    if(rows.Count>=StudioEngine.MaxRows)throw new SourceException(400,"studio.source.row-limit");
+                    if(read>=maxRows)throw new SourceException(400,"studio.source.row-limit");
                     // Only selected authorized fields enter the calculation or survive the source response.
                     var safe=new Dictionary<string,JsonElement>(StringComparer.Ordinal);
                     foreach(var field in fields)if(TryReadField(row,field,out var value))safe[field.Key]=value;
                     EnrichOwnerFields(dataset,envelope,row,safe);
-                    rows.Add(JsonSerializer.SerializeToElement(safe));
+                    read++;yield return JsonSerializer.SerializeToElement(safe);
                 }
-                if(total is null||rows.Count==total)break;
-                if(rows.Count==before||rows.Count>total)throw new SourceException(409,"studio.source.changed");
+                if(total is null||read==total)break;
+                if(read==before||read>total)throw new SourceException(409,"studio.source.changed");
             }
-            if(total is not null&&rows.Count!=total)throw new SourceException(409,"studio.source.changed");
-
-        return rows;
+            if(total is not null&&read!=total)throw new SourceException(409,"studio.source.changed");
     }
     private static IEnumerable<string> DateParameters(StudioDataset dataset,StudioQuery? query)
     {

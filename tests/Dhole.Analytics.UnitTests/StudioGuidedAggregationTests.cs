@@ -1,0 +1,50 @@
+using System.Text.Json;
+using Dhole.Analytics.Application.Studio;
+using Dhole.Analytics.Application.Formulas;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+[TestClass]
+public sealed class StudioGuidedAggregationTests
+{
+    private static async IAsyncEnumerable<JsonElement> Rows(int count)
+    {
+        await Task.Yield();
+        for(var i=0;i<count;i++)
+            yield return JsonSerializer.SerializeToElement(new {id=i.ToString(),caseId="case",departmentCode=i%2==0?"A":"B",duration_hours=i%3==0?(decimal?)null:3m,startedAtUtc="2026-11-20T12:00:00Z"});
+    }
+    [TestMethod]
+    public async Task StreamsOverLegacyLimitWithoutAveragingPageAverages()
+    {
+        var d=StudioCatalog.Find("operations.stages")!;
+        var q=new StudioQuery(d.Key,[],[new("Count","COUNT()"),new("With duration","COUNT(duration_hours)"),new("Sum","SUM(duration_hours)"),new("Average","AVG(duration_hours)"),new("Min","MIN(duration_hours)"),new("Max","MAX(duration_hours)")]);
+        var r=await StudioGuidedAggregation.ExecuteAsync(q,d,d.Fields,Rows(9000),10000,default);
+        Assert.AreEqual(9000,r.SourceRows);
+        Assert.AreEqual(9000,r.MatchedRows);
+        CollectionAssert.AreEqual(new decimal?[]{9000m,6000m,18000m,3m,3m,3m},r.Rows.Single().Values);
+        var grouped=await StudioGuidedAggregation.ExecuteAsync(q with {Dimensions=["departmentCode"],Limit=1},d,d.Fields,Rows(9000),10000,default);
+        Assert.IsTrue(grouped.GroupsLimited);
+        Assert.AreEqual(9000,grouped.MatchedRows);
+        Assert.AreEqual(4500m,grouped.Rows[0].Values[0]);
+    }
+    [TestMethod]
+    public async Task RejectsBudgetAndUnauthorizedFieldsAndComplexFormulas()
+    {
+        var d=StudioCatalog.Find("operations.stages")!;
+        var q=new StudioQuery(d.Key,[],[new("Sum","SUM(duration_hours)")]);
+        Assert.IsFalse(StudioGuidedAggregation.Supports(q,d,d.Fields.Where(f=>f.Key!="duration_hours").ToArray()));
+        Assert.IsFalse(StudioGuidedAggregation.Supports(q with {Measures=[new("Distinct","COUNT_DISTINCT(caseId)")]},d,d.Fields));
+        Assert.IsFalse(StudioGuidedAggregation.Supports(q with {Measures=[new("Custom","SUM(duration_hours)*2")]},d,d.Fields));
+        var ex=await Assert.ThrowsExactlyAsync<FormulaException>(()=>StudioGuidedAggregation.ExecuteAsync(q,d,d.Fields,Rows(3),2,default));
+        Assert.AreEqual("studio.source.row-limit",ex.Code);
+    }
+    [TestMethod]
+    public async Task MatchesExistingEngineForSmallAuthorizedData()
+    {
+        var d=StudioCatalog.Find("operations.stages")!;
+        var q=new StudioQuery(d.Key,["departmentCode"],[new("Count","COUNT()"),new("Average","AVG(duration_hours)")],Filters:[new("duration_hours","2","gt")]);
+        var rows=new List<JsonElement>();await foreach(var row in Rows(100))rows.Add(row);
+        var expected=StudioEngine.Execute(q,d,d.Fields,rows,default);
+        var actual=await StudioGuidedAggregation.ExecuteAsync(q,d,d.Fields,Rows(100),100,default);
+        Assert.AreEqual(JsonSerializer.Serialize(expected),JsonSerializer.Serialize(actual));
+    }
+}

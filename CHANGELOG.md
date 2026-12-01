@@ -1,3 +1,7 @@
+## [0.13.0] - 2026-12-01
+
+- Add incremental single-source guided COUNT/SUM/AVG/MIN/MAX aggregation over owner-authorized paginated data; configurable row budget (100,000 default, 1,000,000 hard ceiling), bounded groups and fail-closed source integrity. Existing complex and joined queries remain bounded. CI and staging pending.
+
 ## [0.12.0] - 2026-12-01
 
 - Studio: backward-compatible typed filters for text, numeric and local-date comparisons and explicit null checks; preserve owner-authorized field validation and restrict Operations SQL pushdown to supported equality filters. Add regression coverage. Candidate pending CI and staging.
