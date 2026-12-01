@@ -2,13 +2,15 @@ name: Deploy Dhole Analytics - staging
 on:
   push:
     branches: [develop]
+  pull_request:
+    branches: [develop]
   workflow_dispatch:
 permissions:
   contents: read
   actions: read
   packages: read
 concurrency:
-  group: dhole-analytics-staging
+  group: dhole-analytics-staging-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
   cancel-in-progress: false
 jobs:
   validate:
@@ -26,9 +28,41 @@ jobs:
           dotnet restore DholeAnalyticsService.slnx --configfile NuGet.Config
           dotnet build DholeAnalyticsService.slnx -c Release --no-restore
           dotnet test DholeAnalyticsService.slnx -c Release --no-build --no-restore --filter 'TestCategory!=Postgres'
-  deploy:
-    if: github.ref == 'refs/heads/develop'
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
     needs: validate
+    env:
+      DHOLE_IMAGE_TAG: staging
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build images
+        timeout-minutes: 3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          for part in Api Workers; do
+            lower="${part,,}"
+            timeout --signal=TERM --kill-after=30s 900s docker build --pull --network=host --build-arg GITHUB_ACTOR="$GITHUB_ACTOR" --secret id=github_token,env=GITHUB_TOKEN -f "src/Dhole.Analytics.$part/Dockerfile" -t "dhole/analytics-$lower:$DHOLE_IMAGE_TAG" -t "dhole/analytics-$lower:$DHOLE_IMAGE_TAG-${GITHUB_SHA::12}" .
+          done
+      - name: Export exact staging images
+        run: |
+          set -euo pipefail
+          mkdir -p image-bundle
+          docker save "dhole/analytics-api:staging-${GITHUB_SHA::12}" "dhole/analytics-workers:staging-${GITHUB_SHA::12}" | gzip -1 > image-bundle/images.tar.gz
+          (cd image-bundle && sha256sum images.tar.gz > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: analytics-images-${{ github.sha }}-${{ github.run_id }}
+          path: image-bundle/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+          overwrite: true
+  deploy:
+    if: github.ref == 'refs/heads/develop' && github.event_name != 'pull_request'
+    needs: build
     runs-on: dhole-staging
     timeout-minutes: 45
     environment: staging
@@ -103,17 +137,25 @@ jobs:
         run: |
           [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           bash scripts/ensure_analytics_database.sh
-      - name: Build images
-        timeout-minutes: 3
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Download exact image
+        uses: actions/download-artifact@v4
+        timeout-minutes: 2
+        with:
+          name: analytics-images-${{ github.sha }}-${{ github.run_id }}
+          path: image-bundle
+      - name: Load verified staging images
         run: |
           [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
           set -euo pipefail
-          for part in Api Workers; do
-            lower="${part,,}"
-            timeout --signal=TERM --kill-after=30s 900s docker build --pull="$DHOLE_REFRESH_BASE_IMAGES" --network=host --build-arg GITHUB_ACTOR="$GITHUB_ACTOR" --secret id=github_token,env=GITHUB_TOKEN -f "src/Dhole.Analytics.$part/Dockerfile" -t "dhole/analytics-$lower:$DHOLE_IMAGE_TAG" -t "dhole/analytics-$lower:$DHOLE_IMAGE_TAG-${GITHUB_SHA::12}" .
+          (cd image-bundle && sha256sum -c SHA256SUMS)
+          docker load -i image-bundle/images.tar.gz
+          for image in dhole/analytics-api dhole/analytics-workers; do
+            exact="$image:staging-${GITHUB_SHA::12}"
+            docker image inspect "$exact" >/dev/null
+            docker tag "$exact" "$image:staging"
+            test "$(docker image inspect -f '{{.Id}}' "$image:staging")" = "$(docker image inspect -f '{{.Id}}' "$exact")"
           done
+          rm -rf image-bundle
       - name: Deploy API then Workers
         run: |
           [[ -n "${DHOLE_DEPLOY_LEASE_PID:-}" && -f "${DHOLE_DEPLOY_LEASE_READY:-/nonexistent}" ]] && kill -0 "$DHOLE_DEPLOY_LEASE_PID" 2>/dev/null && [[ "$(awk '{print $22}' "/proc/$DHOLE_DEPLOY_LEASE_PID/stat" 2>/dev/null)" == "$DHOLE_DEPLOY_LEASE_START" ]] || { echo "::error::Deployment lease lost; refusing host changes"; exit 1; }
