@@ -43,6 +43,7 @@ internal static class StudioEndpoints
             var client=factory.CreateClient("analytics-owner");
             var source=dataset.BaseDataset is null?dataset:StudioCatalog.Find(dataset.BaseDataset)!;
             IReadOnlyList<JsonElement> rows=await LoadRows(source,StudioCatalog.Fields(h.User,source),client,gateway,authorization,token,q);
+            var baseCount=rows.Count;
             foreach(var relation in dataset.Relationships??[])
             {
                 var target=StudioCatalog.Find(relation.Dataset)!;
@@ -51,7 +52,8 @@ internal static class StudioEndpoints
                 var right=await LoadRows(target,targetFields,client,gateway,authorization,token);
                 rows=StudioJoin.Apply(rows,right,relation,target.Identity,token);
             }
-            return Results.Ok(StudioEngine.Execute(q,dataset,fields,rows,token));
+            var result=StudioEngine.Execute(q,dataset,fields,rows,token);
+            return Results.Ok(result with {UnmatchedRows=dataset.Relationships is {Length:>0}?baseCount-rows.Count:null});
         }
         catch(SourceException ex){return ex.Status==403?Results.Forbid():Results.Json(new {code=ex.Code},statusCode:ex.Status);}
         catch(FormulaException ex){return Results.BadRequest(new {code=ex.Code});}

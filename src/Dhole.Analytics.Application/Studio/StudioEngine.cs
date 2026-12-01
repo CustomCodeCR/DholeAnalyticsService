@@ -5,7 +5,7 @@ using Dhole.Analytics.Application.Formulas;
 namespace Dhole.Analytics.Application.Studio;
 
 public sealed record StudioResultRow(string Label, decimal?[] Values, string[]? Dimensions = null);
-public sealed record StudioResult(string[] Labels, string?[] Units, StudioResultRow[] Rows, int SourceRows, int MatchedRows, bool GroupsLimited);
+public sealed record StudioResult(string[] Labels, string?[] Units, StudioResultRow[] Rows, int SourceRows, int MatchedRows, bool GroupsLimited, int? UnmatchedRows = null);
 public static class StudioEngine
 {
     public const int MaxRows = 5000;
@@ -83,12 +83,13 @@ public static class StudioEngine
         if(q.Dimensions.Length==0&&groups.Count==0)groups["[]"]=[];
         var result=groups.Select(g=>new StudioResultRow(string.Join(" / ",JsonSerializer.Deserialize<string[]>(g.Key)!),
             formulas.Select(f=>(decimal?)f.EvaluateAggregate(g.Value,ct)).ToArray(),JsonSerializer.Deserialize<string[]>(g.Key))).ToArray();
+        StudioWindows.Apply(q,result,ct);
         result=q.Sort switch
         {
             "asc"=>result.OrderBy(x=>x.Values[0] is null).ThenBy(x=>x.Values[0]).ThenBy(x=>x.Label,StringComparer.Ordinal).ToArray(),
             "desc"=>result.OrderBy(x=>x.Values[0] is null).ThenByDescending(x=>x.Values[0]).ThenBy(x=>x.Label,StringComparer.Ordinal).ToArray(),
             _=>result.OrderBy(x=>x.Label,StringComparer.Ordinal).ToArray()
         };
-        return new(q.Measures.Select(m=>m.Label).ToArray(),formulas.Select(f=>f.ResultType.Unit).ToArray(),result.Take(q.Limit).ToArray(),source.Count,matched,result.Length>q.Limit);
+        return new(q.Measures.Select(m=>m.Label).ToArray(),formulas.Select((f,i)=>q.Measures[i].Window=="rank"?null:f.ResultType.Unit).ToArray(),result.Take(q.Limit).ToArray(),source.Count,matched,result.Length>q.Limit);
     }
 }
