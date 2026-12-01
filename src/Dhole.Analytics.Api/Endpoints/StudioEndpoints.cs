@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
@@ -41,6 +42,7 @@ internal static class StudioEndpoints
             deadline.CancelAfter(TimeSpan.FromSeconds(20));
             var token=deadline.Token;
             var client=factory.CreateClient("analytics-owner");
+            if(OperationsStageQuery.Supports(q))return Results.Ok(await QueryOperationsStages(client,gateway,authorization,q,token));
             var source=dataset.BaseDataset is null?dataset:StudioCatalog.Find(dataset.BaseDataset)!;
             IReadOnlyList<JsonElement> rows=await LoadRows(source,StudioCatalog.Fields(h.User,source),client,gateway,authorization,token,q);
             var baseCount=rows.Count;
@@ -61,6 +63,19 @@ internal static class StudioEndpoints
         catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.Json(new {code="studio.source.timeout"},statusCode:503);}
         catch(HttpRequestException){return Results.Json(new {code="studio.source.unavailable"},statusCode:503);}
         catch(JsonException){return Results.Json(new {code="studio.source.contract"},statusCode:503);}
+    }
+    private static async Task<StudioResult> QueryOperationsStages(HttpClient client,Uri gateway,AuthenticationHeaderValue authorization,StudioQuery q,CancellationToken token)
+    {
+        using var request=new HttpRequestMessage(HttpMethod.Post,new Uri(gateway,"/api/operations/analytics/stages/aggregate"));
+        request.Headers.Authorization=authorization;
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        request.Content=JsonContent.Create(q);
+        using var response=await client.SendAsync(request,token);
+        if(response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized)throw new SourceException(403,"studio.source.forbidden");
+        if(!response.IsSuccessStatusCode)throw new SourceException(503,"studio.source.unavailable");
+        var result=await response.Content.ReadFromJsonAsync<StudioResult>(cancellationToken:token);
+        if(result is null||!OperationsStageQuery.ValidResult(q,result))throw new SourceException(503,"studio.source.contract");
+        return result;
     }
     private sealed class SourceException(int status,string code):Exception(code)
     {
@@ -132,7 +147,7 @@ internal static class StudioEndpoints
             if(query.To is not null)yield return "toDate="+Uri.EscapeDataString(query.To);
             yield break;
         }
-        var keys=dataset.DateQuery=="audit"?("fromUtc","toUtc"):("dateFromUtc","dateToUtc");
+        var keys=dataset.DateQuery is "audit" or "operations-stages"?("fromUtc","toUtc"):("dateFromUtc","dateToUtc");
         if(query.From is not null)yield return keys.Item1+"="+Uri.EscapeDataString(query.From+"T06:00:00Z");
         if(query.To is not null&&DateOnly.TryParseExact(query.To,"yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out var end)&&end<DateOnly.MaxValue)
             yield return keys.Item2+"="+Uri.EscapeDataString(end.AddDays(1).ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture)+"T05:59:59.9999999Z");
