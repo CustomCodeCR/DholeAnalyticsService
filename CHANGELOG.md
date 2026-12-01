@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.5.0] - 2026-11-30 (incomplete candidate)
+- Add internal typed Pricing query planner, parameterized PostgreSQL executor, source/field policy gate and real tenant/period integration tests. Add dedicated real staging Gateway acceptance workflow; no public query endpoint or automatic permission grants.
+
 ## [0.4.1] - 2026-11-30 (incomplete candidate)
 - Align projection money precision, key generation and index names with the EF model snapshot. Reject unrepresentable amounts instead of silently rounding. Add migration drift regression test without disabling EF validation.
 
