@@ -1,3 +1,7 @@
+## [0.7.0] - 2026-12-01
+
+- Staging preview: authorized, read-only formula evaluation on explicit fixed synthetic rows. Live data queries, publication and business-event consumers remain disabled. Core catalog and ingestion/query/formula tests retained.
+
 # Changelog
 
 ## [0.6.0] - 2026-11-30 (incomplete candidate)

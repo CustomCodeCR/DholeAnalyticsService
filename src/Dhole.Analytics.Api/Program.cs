@@ -35,4 +35,5 @@ app.MapGet("/health", async (ServiceDbContext db, IServiceProvider services, Can
 }).AllowAnonymous();
 app.MapGet("/api/analytics/status",(HttpContext context)=>AnalyticsAuthorization.HasScope(context.User,"analytics.dashboard.view")?Results.Ok(new {service="DholeAnalyticsService",version,datasetsEnabled=false}):Results.Forbid()).RequireAuthorization();
 app.MapCatalogEndpoints();
+app.MapPreviewEndpoints();
 app.Run();

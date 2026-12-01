@@ -107,6 +107,15 @@ for attempt in range(2):
         code, body = request("/api/analytics/datasets", query_token)
         assert code == 200 and json.loads(body) == []
         print(f"PASS catalog restart {attempt+1}: protected drafts, persistence, conflict, unpublished data hidden")
+        formula_path = "/api/analytics/preview/formula"
+        payload = {"expression":"SAFE_DIVIDE(SUM(utility_usd),SUM(sale_usd))*100"}
+        assert request(formula_path, payload=payload)[0] == 401
+        assert request(formula_path, token("analytics.dashboard.view"), payload)[0] == 403
+        formula_token = token("analytics.dashboard.view analytics.formula.create")
+        code, body = request(formula_path, formula_token, payload)
+        assert code == 200 and float(json.loads(body)["value"]) == 25 and json.loads(body)["sampleData"] is True
+        assert request(formula_path, formula_token, {"expression":"SUM(hidden_salary)"})[0] == 400
+        print("PASS formula preview: real engine, synthetic rows, authorization, restricted fields")
         if attempt == 1:
             worker = subprocess.Popen(["dotnet","Dhole.Analytics.Workers.dll"], env=env,
                 cwd="src/Dhole.Analytics.Workers/bin/Release/net10.0")
