@@ -4,7 +4,8 @@ using CustomCodeFramework.Cqrs.Queries;
 
 namespace Dhole.Analytics.Application.Dashboards;
 
-public sealed record DashboardWidget(Guid Id, string Metric, string Kind, string Group, string Size, string? Title);
+public sealed record DashboardWidget(Guid Id, string Metric, string Kind, string Group, string Size, string? Title,
+    string? FilterGroup = null, string? FilterValue = null, string? Sort = null, int? Limit = null);
 public sealed record DashboardLayout(Guid Id, string Name, string? From, string? To, IReadOnlyList<DashboardWidget> Widgets);
 public sealed record WorkspaceDocument(IReadOnlyList<DashboardLayout> Dashboards);
 public sealed record DashboardWorkspace(long Revision, WorkspaceDocument Document);
@@ -27,10 +28,24 @@ public static class WorkspacePolicy
     private static readonly HashSet<string> Metrics = new(StringComparer.Ordinal)
     {
         "pricing.sales.count", "pricing.sales.usd", "pricing.sales.crc", "pricing.profit.usd", "pricing.profit.crc",
-        "pricing.margin.usd", "pricing.margin.crc",
+        "pricing.margin.usd", "pricing.margin.crc", "pricing.cost.usd", "pricing.cost.crc",
+        "pricing.quotes.count", "pricing.quotes.accepted", "pricing.quotes.sent", "pricing.quotes.rejected",
+        "pricing.quotes.conversion", "pricing.sales.containers",
+        "pricing.requests.total", "pricing.requests.completed", "pricing.requests.open", "pricing.requests.overdue",
+        "pricing.requests.average", "pricing.requests.median", "pricing.requests.sla", "pricing.requests.modifications",
+        "pricing.pending.total", "pricing.pending.receipt", "pricing.pending.client", "pricing.pending.expired",
         "operations.total", "operations.manual", "operations.automatic", "operations.awaiting",
         "crm.accounts", "crm.leads", "crm.opportunities", "crm.activities", "srm.suppliers", "srm.evaluations", "srm.contracts"
     };
+    private static bool GroupAllowed(string metric, string group)
+    {
+        if (group == "none") return true;
+        if (!metric.StartsWith("pricing.", StringComparison.Ordinal)) return false;
+        if (group is "month" or "week" or "day" or "seller" or "mode" or "client" or "status") return true;
+        if (metric.StartsWith("pricing.requests.", StringComparison.Ordinal)) return group is "priority" or "origin" or "destination";
+        if (metric.StartsWith("pricing.pending.", StringComparison.Ordinal)) return group == "stage";
+        return group is "origin" or "destination" or "equipment" or "currency";
+    }
     public static bool Valid(WorkspaceDocument? doc)
     {
         if (doc?.Dashboards is null || doc.Dashboards.Count > 30) return false;
@@ -44,10 +59,15 @@ public static class WorkspacePolicy
             foreach (var w in d.Widgets)
             {
                 if (w is null || w.Id == Guid.Empty || !ids.Add(w.Id) || !Metrics.Contains(w.Metric) ||
-                    w.Kind is not ("kpi" or "bar" or "table") || w.Group is not ("none" or "month" or "seller" or "mode") ||
-                    w.Size is not ("small" or "wide") || (w.Title?.Length ?? 0) > 120 ||
+                    w.Kind is not ("kpi" or "bar" or "table" or "line" or "doughnut") || !GroupAllowed(w.Metric, w.Group) ||
+                    w.Size is not ("compact" or "small" or "medium" or "wide") || (w.Title?.Length ?? 0) > 120 ||
                     (w.Kind == "kpi") != (w.Group == "none") ||
-                    w.Group != "none" && !w.Metric.StartsWith("pricing.", StringComparison.Ordinal)) return false;
+                    (w.FilterGroup is null) != (w.FilterValue is null) ||
+                    w.FilterGroup is not null && (w.FilterGroup == "none" || !GroupAllowed(w.Metric, w.FilterGroup) ||
+                        string.IsNullOrWhiteSpace(w.FilterValue) || w.FilterValue.Length > 512) ||
+                    w.Sort is not (null or "label" or "asc" or "desc") ||
+                    w.Limit is < 1 or > 500 ||
+                    w.Kind == "line" && w.Group is not ("month" or "week" or "day")) return false;
             }
         }
         return true;

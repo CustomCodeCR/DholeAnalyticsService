@@ -1,3 +1,7 @@
+## [0.9.0] - 2026-12-01
+
+- Extend private dashboard layouts with authorized report metrics, compatible dimensions, widget filters, sorting, limits, chart kinds and responsive sizes. Existing layouts remain readable; source rows remain with their owner. Candidate pending CI and staging.
+
 ## [0.8.0] - 2026-12-01
 
 - Add private, durable dashboard workspaces with typed layout validation, independent create/edit/delete scopes, optimistic revision checks and transactional Outbox invalidation. Persist configuration only, never source rows. Add real restart and isolation tests.
