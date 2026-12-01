@@ -3,13 +3,14 @@ using System.Text.Json;
 namespace Dhole.Analytics.Application.Dashboards;
 
 public sealed record WorkspaceRevision(long Revision,DateTimeOffset SavedAtUtc);
-public sealed record SharedDashboard(Guid Id,Guid OwnerId,string AudienceKind,string Audience,DateTimeOffset PublishedAtUtc,DashboardLayout Dashboard);
-public sealed record PublishDashboardRequest(Guid DashboardId,string AudienceKind,string Audience);
+public sealed record SharedDashboard(Guid Id,Guid OwnerId,string AudienceKind,string Audience,DateTimeOffset PublishedAtUtc,DashboardLayout Dashboard,bool Live=false,bool Available=true,long? LayoutRevision=null);
+public sealed record PublishDashboardRequest(Guid DashboardId,string AudienceKind,string Audience,bool Live=false);
 public interface IDashboardLibrary
 {
     Task<IReadOnlyList<WorkspaceRevision>> HistoryAsync(Guid owner,CancellationToken ct);
     Task<DashboardWorkspace?> RevisionAsync(Guid owner,long revision,CancellationToken ct);
     Task<IReadOnlyList<SharedDashboard>> ListAsync(Guid owner,string[] roles,CancellationToken ct);
+    Task<SharedDashboard?> GetAsync(Guid owner,string[] roles,Guid id,CancellationToken ct);
     Task<SharedDashboard?> PublishAsync(Guid owner,PublishDashboardRequest request,CancellationToken ct);
     Task<bool> RevokeAsync(Guid owner,Guid id,CancellationToken ct);
 }
@@ -44,6 +45,18 @@ public static class DashboardLibraryPolicy
                 Filters=[],Measures=w.Query.Measures.Select(m=>Safe(m.Expression)
                     ? new Studio.StudioMeasure(m.Expression,m.Expression)
                     : new Studio.StudioMeasure("COUNT","COUNT()")).ToArray()
+            }
+        }).ToArray()};
+    }
+    // A live definition must remain safely publishable on every read. Never silently
+    // replace a custom formula with COUNT or remove a filter that changes its meaning.
+    public static DashboardLayout? LiveTemplate(DashboardLayout dashboard)
+    {
+        if(!WorkspacePolicy.Valid(new([dashboard]))||dashboard.Widgets.Any(w=>w.FilterValue is not null||
+            w.Query is {} q&&((q.Filters?.Length??0)>0||q.Measures.Any(m=>!Safe(m.Expression)))))return null;
+        return dashboard with {Widgets=dashboard.Widgets.Select(w=>w with {
+            Title=null,Query=w.Query is null?null:w.Query with {
+                Measures=w.Query.Measures.Select(m=>m with {Label=m.Expression}).ToArray()
             }
         }).ToArray()};
     }

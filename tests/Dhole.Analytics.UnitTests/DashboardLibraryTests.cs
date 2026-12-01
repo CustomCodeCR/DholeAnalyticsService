@@ -18,6 +18,18 @@ public sealed class DashboardLibraryTests
         Assert.IsFalse(WorkspacePolicy.Valid(new([shared],Guid.NewGuid())));
     }
     [TestMethod]
+    public void LiveDashboardRejectsLiteralFiltersAndDoesNotChangeFormula()
+    {
+        var query=new StudioQuery("pricing.quotes",["month"],[new("Count","COUNT()",Window:"ytd")]);
+        var widget=new DashboardWidget(Guid.NewGuid(),"studio","line","none","small","Title",Query:query);
+        var layout=new DashboardLayout(Guid.NewGuid(),"Shared",null,null,[widget]);
+        var shared=DashboardLibraryPolicy.LiveTemplate(layout)!;
+        Assert.AreEqual("COUNT()",shared.Widgets[0].Query!.Measures[0].Expression);
+        Assert.AreEqual("ytd",shared.Widgets[0].Query!.Measures[0].Window);
+        Assert.IsNull(DashboardLibraryPolicy.LiveTemplate(layout with {Widgets=[widget with {Query=query with {Filters=[new("clientName","Private")]}}]}));
+        Assert.IsNull(DashboardLibraryPolicy.LiveTemplate(layout with {Widgets=[widget with {Query=query with {Measures=[new("Private","COUNT_IF(clientName = 'Private')")]}}]}));
+    }
+    [TestMethod]
     public void AudienceMustBeExplicit()
     {
         Assert.IsNull(DashboardLibraryPolicy.Normalize(new(Guid.NewGuid(),"everyone","*")));

@@ -21,6 +21,7 @@ public sealed class SharedDashboardRow
     public string Audience {get;set;}="";
     public string DocumentJson {get;set;}="{}";
     public DateTimeOffset PublishedAtUtc {get;set;}
+    public Guid? LiveDashboardId {get;set;}
 }
 internal sealed class DashboardWorkspaceRevisionConfiguration:IEntityTypeConfiguration<DashboardWorkspaceRevisionRow>
 {
@@ -46,6 +47,7 @@ internal sealed class SharedDashboardConfiguration:IEntityTypeConfiguration<Shar
         b.Property(x=>x.Audience).HasColumnName("audience").HasMaxLength(120).IsRequired();
         b.Property(x=>x.DocumentJson).HasColumnName("document_json").HasColumnType("jsonb").IsRequired();
         b.Property(x=>x.PublishedAtUtc).HasColumnName("published_at_utc");
+        b.Property(x=>x.LiveDashboardId).HasColumnName("live_dashboard_id");
         b.HasIndex(x=>x.OwnerId).HasDatabaseName("ix_shared_dashboards_owner");
         b.HasIndex(x=>new{x.AudienceKind,x.Audience}).HasDatabaseName("ix_shared_dashboards_audience");
     }
@@ -54,7 +56,7 @@ public sealed class DashboardLibraryStore(ServiceDbContext db,IDashboardWorkspac
 {
     private static readonly JsonSerializerOptions JsonOptions=new(JsonSerializerDefaults.Web);
     private static SharedDashboard Decode(SharedDashboardRow row)=>new(row.Id,row.OwnerId,row.AudienceKind,row.Audience,row.PublishedAtUtc,
-        JsonSerializer.Deserialize<DashboardLayout>(row.DocumentJson,JsonOptions)??throw new InvalidOperationException("Invalid shared dashboard"));
+        JsonSerializer.Deserialize<DashboardLayout>(row.DocumentJson,JsonOptions)??throw new InvalidOperationException("Invalid shared dashboard"),row.LiveDashboardId.HasValue);
     public async Task<IReadOnlyList<WorkspaceRevision>> HistoryAsync(Guid owner,CancellationToken ct)=>await db.DashboardWorkspaceRevisions.AsNoTracking()
         .Where(x=>x.OwnerId==owner).OrderByDescending(x=>x.Revision).Take(100)
         .Select(x=>new WorkspaceRevision(x.Revision,x.SavedAtUtc)).ToListAsync(ct);
@@ -64,23 +66,46 @@ public sealed class DashboardLibraryStore(ServiceDbContext db,IDashboardWorkspac
         return row is null?null:new(row.Revision,JsonSerializer.Deserialize<WorkspaceDocument>(row.DocumentJson,JsonOptions)
             ??throw new InvalidOperationException("Invalid revision"));
     }
-    public async Task<IReadOnlyList<SharedDashboard>> ListAsync(Guid owner,string[] roles,CancellationToken ct)
+    private IQueryable<SharedDashboardRow> Visible(Guid owner,string[] roles)
     {
         var id=owner.ToString();
-        var rows=await db.SharedDashboards.AsNoTracking().Where(x=>x.OwnerId==owner||
-            x.AudienceKind=="user"&&x.Audience==id||x.AudienceKind=="role"&&roles.Contains(x.Audience))
-            .OrderByDescending(x=>x.PublishedAtUtc).ThenBy(x=>x.Id).Take(100).ToListAsync(ct);
-        return rows.Select(Decode).ToArray();
+        return db.SharedDashboards.AsNoTracking().Where(x=>x.OwnerId==owner||
+            x.AudienceKind=="user"&&x.Audience==id||x.AudienceKind=="role"&&roles.Contains(x.Audience));
+    }
+    private static SharedDashboard? Resolve(SharedDashboardRow row,DashboardWorkspaceRow? workspace,Guid viewer)
+    {
+        var published=Decode(row);
+        if(row.LiveDashboardId is not {} dashboardId)return published;
+        var dashboard=workspace is null?null:JsonSerializer.Deserialize<WorkspaceDocument>(workspace.DocumentJson,JsonOptions)?.Dashboards.FirstOrDefault(d=>d.Id==dashboardId);
+        var current=dashboard is null?null:DashboardLibraryPolicy.LiveTemplate(dashboard);
+        if(current is null)return row.OwnerId==viewer?published with {Available=false}:null;
+        return published with {Dashboard=current,LayoutRevision=workspace!.Revision};
+    }
+    public async Task<IReadOnlyList<SharedDashboard>> ListAsync(Guid owner,string[] roles,CancellationToken ct)
+    {
+        var rows=await Visible(owner,roles).OrderByDescending(x=>x.PublishedAtUtc).ThenBy(x=>x.Id).Take(100).ToListAsync(ct);
+        var ownerIds=rows.Where(r=>r.LiveDashboardId.HasValue).Select(r=>r.OwnerId).Distinct().ToArray();
+        var owners=await db.DashboardWorkspaces.AsNoTracking().Where(x=>ownerIds.Contains(x.OwnerId)).ToDictionaryAsync(x=>x.OwnerId,ct);
+        return rows.Select(row=>Resolve(row,owners.GetValueOrDefault(row.OwnerId),owner)).OfType<SharedDashboard>().ToArray();
+    }
+    public async Task<SharedDashboard?> GetAsync(Guid owner,string[] roles,Guid id,CancellationToken ct)
+    {
+        var row=await Visible(owner,roles).SingleOrDefaultAsync(x=>x.Id==id,ct);
+        if(row is null)return null;
+        var workspace=row.LiveDashboardId.HasValue?await db.DashboardWorkspaces.AsNoTracking().SingleOrDefaultAsync(x=>x.OwnerId==row.OwnerId,ct):null;
+        return Resolve(row,workspace,owner);
     }
     public async Task<SharedDashboard?> PublishAsync(Guid owner,PublishDashboardRequest request,CancellationToken ct)
     {
         var workspace=await workspaces.ReadAsync(owner,ct);
         var dashboard=workspace.Document.Dashboards.FirstOrDefault(x=>x.Id==request.DashboardId);
-        if(dashboard is null||DashboardLibraryPolicy.Template(dashboard) is not {} template)return null;
+        if(dashboard is null)return null;
+        var template=request.Live?DashboardLibraryPolicy.LiveTemplate(dashboard):DashboardLibraryPolicy.Template(dashboard);
+        if(template is null)return null;
         if(await db.SharedDashboards.CountAsync(x=>x.OwnerId==owner,ct)>=100)return null;
         var row=new SharedDashboardRow{Id=Guid.NewGuid(),OwnerId=owner,AudienceKind=request.AudienceKind,Audience=request.Audience,
-            DocumentJson=JsonSerializer.Serialize(template,JsonOptions),PublishedAtUtc=DateTimeOffset.UtcNow};
-        db.SharedDashboards.Add(row);Invalidate();await db.SaveChangesAsync(ct);return Decode(row);
+            DocumentJson=JsonSerializer.Serialize(template,JsonOptions),PublishedAtUtc=DateTimeOffset.UtcNow,LiveDashboardId=request.Live?dashboard.Id:null};
+        db.SharedDashboards.Add(row);Invalidate();await db.SaveChangesAsync(ct);return Decode(row) with {LayoutRevision=request.Live?workspace.Revision:null};
     }
     public async Task<bool> RevokeAsync(Guid owner,Guid id,CancellationToken ct)
     {

@@ -21,6 +21,12 @@ internal static class DashboardEndpoints
         });
         group.MapGet("/library",async (HttpContext h,IDashboardLibrary library,CancellationToken ct)=>
             WorkspacePolicy.Owner(h.User) is {} owner?Results.Ok(await library.ListAsync(owner,DashboardLibraryPolicy.Roles(h.User),ct)):Results.Forbid());
+        group.MapGet("/library/{id:guid}",async (Guid id,HttpContext h,IDashboardLibrary library,CancellationToken ct)=>
+        {
+            if(WorkspacePolicy.Owner(h.User) is not {} owner)return Results.Forbid();
+            var item=await library.GetAsync(owner,DashboardLibraryPolicy.Roles(h.User),id,ct);
+            return item is null||!item.Available?Results.NotFound():Results.Ok(item);
+        });
         group.MapPost("/library",async (PublishDashboardRequest request,HttpContext h,IDashboardLibrary library,CancellationToken ct)=>
         {
             if(WorkspacePolicy.Owner(h.User) is not {} owner||!AnalyticsAuthorization.HasScope(h.User,"analytics.dashboard.share"))return Results.Forbid();

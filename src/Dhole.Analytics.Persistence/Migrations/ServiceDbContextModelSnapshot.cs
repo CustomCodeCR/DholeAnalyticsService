@@ -75,6 +75,7 @@ namespace Dhole.Analytics.Persistence.Migrations
                     b.Property<string>("Audience").IsRequired().HasMaxLength(120).HasColumnType("character varying(120)").HasColumnName("audience");
                     b.Property<string>("DocumentJson").IsRequired().HasColumnType("jsonb").HasColumnName("document_json");
                     b.Property<DateTimeOffset>("PublishedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("published_at_utc");
+                    b.Property<Guid?>("LiveDashboardId").HasColumnType("uuid").HasColumnName("live_dashboard_id");
                     b.HasKey("Id").HasName("p_k_shared_dashboards");
                     b.HasIndex("OwnerId").HasDatabaseName("ix_shared_dashboards_owner");
                     b.HasIndex("AudienceKind","Audience").HasDatabaseName("ix_shared_dashboards_audience");
