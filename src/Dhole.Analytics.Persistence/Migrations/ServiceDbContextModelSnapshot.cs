@@ -57,15 +57,15 @@ namespace Dhole.Analytics.Persistence.Migrations
                     b.Property<DateTimeOffset>("OriginalAcceptedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("original_accepted_at_utc");
                     b.Property<DateTimeOffset>("BusinessUpdatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("business_updated_at_utc");
                     b.Property<bool>("IsReportableSale").HasColumnType("boolean").HasColumnName("is_reportable_sale");
-                    b.Property<decimal>("SaleUsd").HasColumnType("numeric").HasColumnName("sale_usd");
-                    b.Property<decimal>("CostUsd").HasColumnType("numeric").HasColumnName("cost_usd");
-                    b.Property<decimal>("UtilityUsd").HasColumnType("numeric").HasColumnName("utility_usd");
-                    b.Property<decimal>("SaleCrc").HasColumnType("numeric").HasColumnName("sale_crc");
-                    b.Property<decimal>("CostCrc").HasColumnType("numeric").HasColumnName("cost_crc");
-                    b.Property<decimal>("UtilityCrc").HasColumnType("numeric").HasColumnName("utility_crc");
+                    b.Property<decimal>("SaleUsd").HasPrecision(18, 6).HasColumnType("numeric(18,6)").HasColumnName("sale_usd");
+                    b.Property<decimal>("CostUsd").HasPrecision(18, 6).HasColumnType("numeric(18,6)").HasColumnName("cost_usd");
+                    b.Property<decimal>("UtilityUsd").HasPrecision(18, 6).HasColumnType("numeric(18,6)").HasColumnName("utility_usd");
+                    b.Property<decimal>("SaleCrc").HasPrecision(18, 6).HasColumnType("numeric(18,6)").HasColumnName("sale_crc");
+                    b.Property<decimal>("CostCrc").HasPrecision(18, 6).HasColumnType("numeric(18,6)").HasColumnName("cost_crc");
+                    b.Property<decimal>("UtilityCrc").HasPrecision(18, 6).HasColumnType("numeric(18,6)").HasColumnName("utility_crc");
                     b.Property<DateTimeOffset>("IngestedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("ingested_at_utc");
                     b.HasKey("CompanyId", "SaleId").HasName("p_k_pricing_sales_current");
-                    b.HasIndex("CompanyId", "OriginalAcceptedAtUtc");
+                    b.HasIndex("CompanyId", "OriginalAcceptedAtUtc").HasDatabaseName("ix_pricing_sales_company_accepted");
                     b.ToTable("pricing_sales_current", "analytics");
                 });
 
@@ -78,12 +78,12 @@ namespace Dhole.Analytics.Persistence.Migrations
                     b.Property<DateTimeOffset>("OriginalAcceptedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("original_accepted_at_utc");
                     b.Property<DateTimeOffset>("BusinessUpdatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("business_updated_at_utc");
                     b.Property<bool>("IsReportableSale").HasColumnType("boolean").HasColumnName("is_reportable_sale");
-                    b.Property<decimal>("SaleUsd").HasColumnType("numeric").HasColumnName("sale_usd");
-                    b.Property<decimal>("CostUsd").HasColumnType("numeric").HasColumnName("cost_usd");
-                    b.Property<decimal>("UtilityUsd").HasColumnType("numeric").HasColumnName("utility_usd");
-                    b.Property<decimal>("SaleCrc").HasColumnType("numeric").HasColumnName("sale_crc");
-                    b.Property<decimal>("CostCrc").HasColumnType("numeric").HasColumnName("cost_crc");
-                    b.Property<decimal>("UtilityCrc").HasColumnType("numeric").HasColumnName("utility_crc");
+                    b.Property<decimal>("SaleUsd").HasPrecision(18, 6).HasColumnType("numeric(18,6)").HasColumnName("sale_usd");
+                    b.Property<decimal>("CostUsd").HasPrecision(18, 6).HasColumnType("numeric(18,6)").HasColumnName("cost_usd");
+                    b.Property<decimal>("UtilityUsd").HasPrecision(18, 6).HasColumnType("numeric(18,6)").HasColumnName("utility_usd");
+                    b.Property<decimal>("SaleCrc").HasPrecision(18, 6).HasColumnType("numeric(18,6)").HasColumnName("sale_crc");
+                    b.Property<decimal>("CostCrc").HasPrecision(18, 6).HasColumnType("numeric(18,6)").HasColumnName("cost_crc");
+                    b.Property<decimal>("UtilityCrc").HasPrecision(18, 6).HasColumnType("numeric(18,6)").HasColumnName("utility_crc");
                     b.Property<DateTimeOffset>("IngestedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("ingested_at_utc");
                     b.HasKey("CompanyId", "SaleId", "AggregateVersion").HasName("p_k_pricing_sale_revisions");
 
@@ -92,7 +92,7 @@ namespace Dhole.Analytics.Persistence.Migrations
 
             modelBuilder.Entity("Dhole.Analytics.Persistence.Ingestion.PricingSaleReceiptRow", b =>
                 {
-                    b.Property<Guid>("EventId").HasColumnType("uuid").HasColumnName("event_id");
+                    b.Property<Guid>("EventId").ValueGeneratedNever().HasColumnType("uuid").HasColumnName("event_id");
                     b.Property<Guid>("CompanyId").HasColumnType("uuid").HasColumnName("company_id");
                     b.Property<Guid>("SaleId").HasColumnType("uuid").HasColumnName("sale_id");
                     b.Property<long>("AggregateVersion").HasColumnType("bigint").HasColumnName("aggregate_version");

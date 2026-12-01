@@ -14,8 +14,12 @@ public static class PricingSaleProjectionRules
             s.CompanyId != Guid.Empty && s.SaleId != Guid.Empty && s.AcceptedOptionId != Guid.Empty &&
             s.AggregateVersion > 0 && s.OriginalAcceptedAtUtc != default &&
             s.BusinessUpdatedAtUtc != default && message.OccurredAtUtc != default &&
-            s.OriginalAcceptedAtUtc <= s.BusinessUpdatedAtUtc && s.BusinessUpdatedAtUtc <= message.OccurredAtUtc;
+            s.OriginalAcceptedAtUtc <= s.BusinessUpdatedAtUtc && s.BusinessUpdatedAtUtc <= message.OccurredAtUtc &&
+            new[] { s.SaleUsd, s.CostUsd, s.UtilityUsd, s.SaleCrc, s.CostCrc, s.UtilityCrc }.All(IsRepresentableMoney);
     }
+
+    private static bool IsRepresentableMoney(decimal value) =>
+        value > -1_000_000_000_000m && value < 1_000_000_000_000m && decimal.Round(value, 6) == value;
 
     public static PricingSaleSnapshotV1 Normalize(PricingSaleSnapshotV1 s) => s with
     {

@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.4.1] - 2026-11-30 (incomplete candidate)
+- Align projection money precision, key generation and index names with the EF model snapshot. Reject unrepresentable amounts instead of silently rounding. Add migration drift regression test without disabling EF validation.
+
 ## [0.4.0] - 2026-11-30 (incomplete candidate)
 - Add proposed typed Pricing sale snapshot V1, durable versioned projection, receipt, Inbox/Outbox transaction and real PostgreSQL regression tests. No producer or stream consumption enabled; publication pending reconciliation.
 

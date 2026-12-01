@@ -53,14 +53,14 @@ internal sealed class PricingSaleCurrentRowConfiguration : IEntityTypeConfigurat
         b.Property(x => x.OriginalAcceptedAtUtc).HasColumnName("original_accepted_at_utc").HasColumnType("timestamp with time zone");
         b.Property(x => x.BusinessUpdatedAtUtc).HasColumnName("business_updated_at_utc").HasColumnType("timestamp with time zone");
         b.Property(x => x.IsReportableSale).HasColumnName("is_reportable_sale").HasColumnType("boolean");
-        b.Property(x => x.SaleUsd).HasColumnName("sale_usd").HasColumnType("numeric");
-        b.Property(x => x.CostUsd).HasColumnName("cost_usd").HasColumnType("numeric");
-        b.Property(x => x.UtilityUsd).HasColumnName("utility_usd").HasColumnType("numeric");
-        b.Property(x => x.SaleCrc).HasColumnName("sale_crc").HasColumnType("numeric");
-        b.Property(x => x.CostCrc).HasColumnName("cost_crc").HasColumnType("numeric");
-        b.Property(x => x.UtilityCrc).HasColumnName("utility_crc").HasColumnType("numeric");
+        b.Property(x => x.SaleUsd).HasColumnName("sale_usd").HasPrecision(18, 6).HasColumnType("numeric(18,6)");
+        b.Property(x => x.CostUsd).HasColumnName("cost_usd").HasPrecision(18, 6).HasColumnType("numeric(18,6)");
+        b.Property(x => x.UtilityUsd).HasColumnName("utility_usd").HasPrecision(18, 6).HasColumnType("numeric(18,6)");
+        b.Property(x => x.SaleCrc).HasColumnName("sale_crc").HasPrecision(18, 6).HasColumnType("numeric(18,6)");
+        b.Property(x => x.CostCrc).HasColumnName("cost_crc").HasPrecision(18, 6).HasColumnType("numeric(18,6)");
+        b.Property(x => x.UtilityCrc).HasColumnName("utility_crc").HasPrecision(18, 6).HasColumnType("numeric(18,6)");
         b.Property(x => x.IngestedAtUtc).HasColumnName("ingested_at_utc").HasColumnType("timestamp with time zone");
-        b.HasIndex(x => new { x.CompanyId, x.OriginalAcceptedAtUtc });
+        b.HasIndex(x => new { x.CompanyId, x.OriginalAcceptedAtUtc }).HasDatabaseName("ix_pricing_sales_company_accepted");
     }
 }
 
@@ -113,12 +113,12 @@ internal sealed class PricingSaleRevisionRowConfiguration : IEntityTypeConfigura
         b.Property(x => x.OriginalAcceptedAtUtc).HasColumnName("original_accepted_at_utc").HasColumnType("timestamp with time zone");
         b.Property(x => x.BusinessUpdatedAtUtc).HasColumnName("business_updated_at_utc").HasColumnType("timestamp with time zone");
         b.Property(x => x.IsReportableSale).HasColumnName("is_reportable_sale").HasColumnType("boolean");
-        b.Property(x => x.SaleUsd).HasColumnName("sale_usd").HasColumnType("numeric");
-        b.Property(x => x.CostUsd).HasColumnName("cost_usd").HasColumnType("numeric");
-        b.Property(x => x.UtilityUsd).HasColumnName("utility_usd").HasColumnType("numeric");
-        b.Property(x => x.SaleCrc).HasColumnName("sale_crc").HasColumnType("numeric");
-        b.Property(x => x.CostCrc).HasColumnName("cost_crc").HasColumnType("numeric");
-        b.Property(x => x.UtilityCrc).HasColumnName("utility_crc").HasColumnType("numeric");
+        b.Property(x => x.SaleUsd).HasColumnName("sale_usd").HasPrecision(18, 6).HasColumnType("numeric(18,6)");
+        b.Property(x => x.CostUsd).HasColumnName("cost_usd").HasPrecision(18, 6).HasColumnType("numeric(18,6)");
+        b.Property(x => x.UtilityUsd).HasColumnName("utility_usd").HasPrecision(18, 6).HasColumnType("numeric(18,6)");
+        b.Property(x => x.SaleCrc).HasColumnName("sale_crc").HasPrecision(18, 6).HasColumnType("numeric(18,6)");
+        b.Property(x => x.CostCrc).HasColumnName("cost_crc").HasPrecision(18, 6).HasColumnType("numeric(18,6)");
+        b.Property(x => x.UtilityCrc).HasColumnName("utility_crc").HasPrecision(18, 6).HasColumnType("numeric(18,6)");
         b.Property(x => x.IngestedAtUtc).HasColumnName("ingested_at_utc").HasColumnType("timestamp with time zone");
 
     }

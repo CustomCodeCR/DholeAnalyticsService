@@ -20,16 +20,16 @@ public sealed class AddPricingSaleProjection : Migration
                 original_accepted_at_utc = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 business_updated_at_utc = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 is_reportable_sale = table.Column<bool>(type: "boolean", nullable: false),
-                sale_usd = table.Column<decimal>(type: "numeric", nullable: false),
-                cost_usd = table.Column<decimal>(type: "numeric", nullable: false),
-                utility_usd = table.Column<decimal>(type: "numeric", nullable: false),
-                sale_crc = table.Column<decimal>(type: "numeric", nullable: false),
-                cost_crc = table.Column<decimal>(type: "numeric", nullable: false),
-                utility_crc = table.Column<decimal>(type: "numeric", nullable: false),
+                sale_usd = table.Column<decimal>(type: "numeric(18,6)", nullable: false, precision: 18, scale: 6),
+                cost_usd = table.Column<decimal>(type: "numeric(18,6)", nullable: false, precision: 18, scale: 6),
+                utility_usd = table.Column<decimal>(type: "numeric(18,6)", nullable: false, precision: 18, scale: 6),
+                sale_crc = table.Column<decimal>(type: "numeric(18,6)", nullable: false, precision: 18, scale: 6),
+                cost_crc = table.Column<decimal>(type: "numeric(18,6)", nullable: false, precision: 18, scale: 6),
+                utility_crc = table.Column<decimal>(type: "numeric(18,6)", nullable: false, precision: 18, scale: 6),
                 ingested_at_utc = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
             },
             constraints: table => table.PrimaryKey("p_k_pricing_sales_current", x => new { x.company_id, x.sale_id }));
-        migrationBuilder.CreateIndex(name: "i_x_pricing_sales_current_company_id_original_accepted_at_utc", schema: "analytics", table: "pricing_sales_current", columns: new[] { "company_id", "original_accepted_at_utc" });
+        migrationBuilder.CreateIndex(name: "ix_pricing_sales_company_accepted", schema: "analytics", table: "pricing_sales_current", columns: new[] { "company_id", "original_accepted_at_utc" });
 
         migrationBuilder.CreateTable(name: "pricing_sale_revisions", schema: "analytics",
             columns: table => new
@@ -41,12 +41,12 @@ public sealed class AddPricingSaleProjection : Migration
                 original_accepted_at_utc = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 business_updated_at_utc = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 is_reportable_sale = table.Column<bool>(type: "boolean", nullable: false),
-                sale_usd = table.Column<decimal>(type: "numeric", nullable: false),
-                cost_usd = table.Column<decimal>(type: "numeric", nullable: false),
-                utility_usd = table.Column<decimal>(type: "numeric", nullable: false),
-                sale_crc = table.Column<decimal>(type: "numeric", nullable: false),
-                cost_crc = table.Column<decimal>(type: "numeric", nullable: false),
-                utility_crc = table.Column<decimal>(type: "numeric", nullable: false),
+                sale_usd = table.Column<decimal>(type: "numeric(18,6)", nullable: false, precision: 18, scale: 6),
+                cost_usd = table.Column<decimal>(type: "numeric(18,6)", nullable: false, precision: 18, scale: 6),
+                utility_usd = table.Column<decimal>(type: "numeric(18,6)", nullable: false, precision: 18, scale: 6),
+                sale_crc = table.Column<decimal>(type: "numeric(18,6)", nullable: false, precision: 18, scale: 6),
+                cost_crc = table.Column<decimal>(type: "numeric(18,6)", nullable: false, precision: 18, scale: 6),
+                utility_crc = table.Column<decimal>(type: "numeric(18,6)", nullable: false, precision: 18, scale: 6),
                 ingested_at_utc = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
             },
             constraints: table => table.PrimaryKey("p_k_pricing_sale_revisions", x => new { x.company_id, x.sale_id, x.aggregate_version }));
