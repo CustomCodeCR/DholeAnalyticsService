@@ -32,8 +32,10 @@ public sealed class StudioGuidedAggregationTests
         var d=StudioCatalog.Find("operations.stages")!;
         var q=new StudioQuery(d.Key,[],[new("Sum","SUM(duration_hours)")]);
         Assert.IsFalse(StudioGuidedAggregation.Supports(q,d,d.Fields.Where(f=>f.Key!="duration_hours").ToArray()));
-        Assert.IsFalse(StudioGuidedAggregation.Supports(q with {Measures=[new("Distinct","COUNT_DISTINCT(caseId)")]},d,d.Fields));
-        Assert.IsFalse(StudioGuidedAggregation.Supports(q with {Measures=[new("Custom","SUM(duration_hours)*2")]},d,d.Fields));
+        Assert.IsTrue(StudioGuidedAggregation.Supports(q with {Measures=[new("Distinct","COUNT_DISTINCT(caseId)")]},d,d.Fields));
+        Assert.IsTrue(StudioGuidedAggregation.Supports(q with {Measures=[new("Custom","SUM(duration_hours)*2")]},d,d.Fields));
+        Assert.IsFalse(StudioGuidedAggregation.Supports(q with {Measures=[new("Median","MEDIAN(duration_hours)") ]},d,d.Fields));
+        Assert.IsFalse(StudioGuidedAggregation.Supports(q with {Measures=[new("Unknown","SUM(secret)") ]},d,d.Fields));
         var ex=await Assert.ThrowsExactlyAsync<FormulaException>(()=>StudioGuidedAggregation.ExecuteAsync(q,d,d.Fields,Rows(3),2,default));
         Assert.AreEqual("studio.source.row-limit",ex.Code);
     }
@@ -46,5 +48,19 @@ public sealed class StudioGuidedAggregationTests
         var expected=StudioEngine.Execute(q,d,d.Fields,rows,default);
         var actual=await StudioGuidedAggregation.ExecuteAsync(q,d,d.Fields,Rows(100),100,default);
         Assert.AreEqual(JsonSerializer.Serialize(expected),JsonSerializer.Serialize(actual));
+    }
+
+    [TestMethod]
+    public async Task CompoundsAndDistinctUseAllPagesAndPreserveNulls()
+    {
+        var d=StudioCatalog.Find("operations.stages")!;
+        var q=new StudioQuery(d.Key,[],[new("Distinct","COUNT_DISTINCT(caseId)"),new("Conditional","COUNT_IF(departmentCode = 'A')"),new("Ratio","SAFE_DIVIDE(SUM(duration_hours),SUM(duration_hours))*100"),new("Conditional sum","SUM_IF(duration_hours,departmentCode = 'A')")]);
+        var result=await StudioGuidedAggregation.ExecuteAsync(q,d,d.Fields,Rows(9000),10000,default);
+        CollectionAssert.AreEqual(new decimal?[]{1m,4500m,100m,9000m},result.Rows[0].Values);
+        var empty=await StudioGuidedAggregation.ExecuteAsync(q,d,d.Fields,Rows(0),10000,default);
+        CollectionAssert.AreEqual(new decimal?[]{0m,0m,null,null},empty.Rows[0].Values);
+        var small=new List<JsonElement>();await foreach(var row in Rows(101))small.Add(row);
+        var actual=await StudioGuidedAggregation.ExecuteAsync(q,d,d.Fields,Rows(101),10000,default);
+        Assert.AreEqual(JsonSerializer.Serialize(StudioEngine.Execute(q,d,d.Fields,small,default)),JsonSerializer.Serialize(actual));
     }
 }

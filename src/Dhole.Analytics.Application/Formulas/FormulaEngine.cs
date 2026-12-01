@@ -27,10 +27,16 @@ public static class FormulaEngine
             throw new FormulaException("formula.limits");
         if (string.IsNullOrWhiteSpace(expression) || expression.Length > limits.MaxCharacters)
             throw new FormulaException("formula.length");
+        return CompileAst(new FormulaParser(expression, limits).Parse(), authorizedFields, mode, limits);
+    }
+
+    // Used only by trusted in-process planners after parsing and validating the original expression.
+    internal static CompiledFormula CompileAst(Expr expr, IReadOnlyDictionary<string, FormulaType> authorizedFields,
+        FormulaMode mode, FormulaLimits limits)
+    {
         // Exact field keys only. Never rely on a caller dictionary's permissive comparer.
         var fields = new Dictionary<string, FormulaType>(authorizedFields, StringComparer.Ordinal);
         var dependencies = new HashSet<string>(StringComparer.Ordinal);
-        var expr = new FormulaParser(expression, limits).Parse();
 
         static Bound Wrap(FormulaType type, Func<Frame, object?> eval, bool zero = false) =>
             new(type, frame => { frame.Budget.Tick(); return eval(frame); }, zero);
