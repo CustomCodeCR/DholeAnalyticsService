@@ -10,7 +10,7 @@ public sealed record StudioRelationship(string Dataset, string ForeignKey, strin
 public sealed record StudioMeasure(string Label, string Expression, string? Window = null, int? WindowSize = null);
 public sealed record StudioFilter(string Field, string Value);
 public sealed record StudioQuery(string Dataset, string[] Dimensions, StudioMeasure[] Measures, StudioFilter[]? Filters = null,
-    int Limit = 100, string? Sort = null, string? From = null, string? To = null);
+    int Limit = 100, string? Sort = null, string? From = null, string? To = null, string[]? Relations = null);
 public static class StudioCatalog
 {
     private static StudioField T(string key, string es, string en, string? scope = null) => new(key, es, en, "text", Scope: scope);
@@ -124,6 +124,37 @@ public static class StudioCatalog
         ..new[]{"usd","crc","eur"}.Select(currency=>Related("crm.opportunities."+currency+".accounts","Oportunidades "+currency.ToUpperInvariant()+" + clientes","Opportunities "+currency.ToUpperInvariant()+" + accounts","crm.opportunities."+currency,AccountRelation()))
     ];
     public static StudioDataset? Find(string? key) => All.FirstOrDefault(x=>x.Key==key);
+    // Only relationships already defined by the source contracts may be selected.
+    // The client supplies a prefix, never a table, key, URL or join predicate.
+    public static StudioRelationship[] RelationOptions(StudioDataset source)
+    {
+        if(source.BaseDataset is not null)return [];
+        return All.Where(d=>d.BaseDataset==source.Key).SelectMany(d=>d.Relationships??[])
+            .GroupBy(r=>r.Prefix,StringComparer.Ordinal).Select(g=>g.First()).ToArray();
+    }
+    public static StudioDataset? Resolve(StudioQuery? query)
+    {
+        if(query is null||Find(query.Dataset) is not {} source)return null;
+        var selected=query.Relations??[];
+        if(selected.Length==0)return source;
+        if(selected.Length>4||source.BaseDataset is not null||selected.Distinct(StringComparer.Ordinal).Count()!=selected.Length)return null;
+        var options=RelationOptions(source);
+        var relations=new List<StudioRelationship>();
+        foreach(var key in selected)
+        {
+            var relation=options.FirstOrDefault(r=>r.Prefix==key);
+            if(relation is null)return null;
+            relations.Add(relation);
+        }
+        return Related(source.Key,source.Label,source.LabelEn,source.Key,relations.ToArray());
+    }
+    public static StudioField[] RelationFields(ClaimsPrincipal user,StudioDataset source,StudioRelationship relation)
+    {
+        if(!CanRead(user,source)||Find(relation.Dataset) is not {} target||!CanRead(user,target)||
+           !Fields(user,source).Any(f=>f.Key==relation.ForeignKey)||!Fields(user,target).Any(f=>f.Key==target.Identity))return [];
+        return Fields(user,target).Where(f=>relation.Fields.Contains(f.Key,StringComparer.Ordinal))
+            .Select(f=>f with {Key=relation.Prefix+"_"+f.Key,Label=relation.Prefix+" · "+f.Label,LabelEn=relation.Prefix+" · "+f.LabelEn}).ToArray();
+    }
     public static bool CanRead(ClaimsPrincipal user, StudioDataset d) =>
         AnalyticsAuthorization.HasScope(user,"analytics.datasource.query") &&
         (d.Key.StartsWith("crm.",StringComparison.Ordinal)?d.Scopes.Any(s=>AnalyticsAuthorization.HasScope(user,s)):d.Scopes.All(s=>AnalyticsAuthorization.HasScope(user,s))) &&
@@ -139,7 +170,7 @@ public static class StudioCatalog
     };
     public static bool ValidShape(StudioQuery? q)
     {
-        if(q is null||Find(q.Dataset) is not { } d||q.Dimensions is null||q.Measures is null||
+        if(q is null||Resolve(q) is not { } d||q.Dimensions is null||q.Measures is null||
             q.Dimensions.Length>6||q.Measures.Length is <1 or >12||q.Limit is <1 or >500||
             q.Sort is not (null or "label" or "asc" or "desc")||!ValidDate(q.From)||!ValidDate(q.To)||
             q.From is not null&&q.To is not null&&string.CompareOrdinal(q.From,q.To)>0) return false;

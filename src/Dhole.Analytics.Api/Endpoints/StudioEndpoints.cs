@@ -13,14 +13,14 @@ internal static class StudioEndpoints
     {
         var group=app.MapGroup("/api/analytics/studio").RequireAuthorization();
         group.MapGet("/datasets",(HttpContext h)=>!Allowed(h)?Results.Forbid():Results.Ok(
-            StudioCatalog.All.Where(d=>StudioCatalog.CanRead(h.User,d)).Select(d=>new {d.Key,d.Label,d.LabelEn,d.DateField,fields=StudioCatalog.Fields(h.User,d)})));
+            StudioCatalog.All.Where(d=>StudioCatalog.CanRead(h.User,d)).Select(d=>new {d.Key,d.Label,d.LabelEn,d.DateField,fields=StudioCatalog.Fields(h.User,d),relations=StudioCatalog.RelationOptions(d).Select(r=>new {key=r.Prefix,label=StudioCatalog.Find(r.Dataset)!.Label,labelEn=StudioCatalog.Find(r.Dataset)!.LabelEn,fields=StudioCatalog.RelationFields(h.User,d,r)}).Where(r=>r.fields.Length>0)})));
         group.MapPost("/query",QueryAsync);
     }
     private static bool Allowed(HttpContext h)=>AnalyticsAuthorization.HasScope(h.User,"analytics.dashboard.view")&&AnalyticsAuthorization.HasScope(h.User,"analytics.datasource.query");
     private static async Task<IResult> QueryAsync(HttpContext h,StudioQuery q,IHttpClientFactory factory,IConfiguration config,CancellationToken ct)
     {
         if(!Allowed(h))return Results.Forbid();
-        if(!StudioCatalog.ValidShape(q)||StudioCatalog.Find(q.Dataset) is not { } dataset)return Results.BadRequest(new {code="studio.query.invalid"});
+        if(!StudioCatalog.ValidShape(q)||StudioCatalog.Resolve(q) is not { } dataset)return Results.BadRequest(new {code="studio.query.invalid"});
         if(!StudioCatalog.CanRead(h.User,dataset))return Results.Forbid();
         var fields=StudioCatalog.Fields(h.User,dataset);
         if(q.Dimensions.Any(x=>!fields.Any(f=>f.Key==x))||(q.Filters??[]).Any(x=>!fields.Any(f=>f.Key==x.Field)))return Results.Forbid();
@@ -48,7 +48,7 @@ internal static class StudioEndpoints
             {
                 var target=StudioCatalog.Find(relation.Dataset)!;
                 var targetFields=StudioCatalog.Fields(h.User,target);
-                if(!targetFields.Any(f=>f.Key==target.Identity)||relation.Fields.Any(k=>!targetFields.Any(f=>f.Key==k)))return Results.Forbid();
+                if(!targetFields.Any(f=>f.Key==target.Identity)||!StudioCatalog.Fields(h.User,source).Any(f=>f.Key==relation.ForeignKey)||relation.Fields.Any(k=>!targetFields.Any(f=>f.Key==k)))return Results.Forbid();
                 var right=await LoadRows(target,targetFields,client,gateway,authorization,token);
                 rows=StudioJoin.Apply(rows,right,relation,target.Identity,token);
             }
