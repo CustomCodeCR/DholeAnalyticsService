@@ -32,6 +32,8 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
       - uses: actions/checkout@v4
+      - name: Validate deployment workflow cache switch
+        run: python3 -m unittest discover -s scripts -p 'test_deploy_workflow.py'
         with:
           fetch-depth: 0
       - uses: actions/setup-dotnet@v4

@@ -33,6 +33,7 @@ jobs:
     timeout-minutes: 45
     environment: staging
     env:
+      DHOLE_REFRESH_BASE_IMAGES: ${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}
       DHOLE_IMAGE_TAG: staging
       DHOLE_NETWORK: dhole-staging
       COMPOSE_PROJECT: dhole-staging
