@@ -11,6 +11,25 @@ jobs:
   build-test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: analytics_ci
+          POSTGRES_PASSWORD: analytics_ci_only
+          POSTGRES_DB: dhole_analytics_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U analytics_ci -d dhole_analytics_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,3 +48,5 @@ jobs:
           dotnet restore DholeAnalyticsService.slnx --configfile NuGet.Config
           dotnet build DholeAnalyticsService.slnx -c Release --no-restore
           dotnet test DholeAnalyticsService.slnx -c Release --no-build --no-restore
+      - name: PostgreSQL, Redis, migration and authorization integration smoke
+        run: python3 scripts/smoke_foundation.py

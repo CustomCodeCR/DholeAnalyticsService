@@ -52,6 +52,8 @@ jobs:
           set -euo pipefail
           docker compose --env-file "$DHOLE_ENV_FILE" -f .dhole-system/deploy/docker-compose.services.yml -f .dhole-system/deploy/docker-compose.staging.yml -p "$COMPOSE_PROJECT" config -q
           docker compose --env-file "$DHOLE_ENV_FILE" -f .dhole-system/deploy/docker-compose.services.yml -f .dhole-system/deploy/docker-compose.staging.yml -p "$COMPOSE_PROJECT" config --services | grep -Fx analytics-api
+      - name: Ensure isolated Analytics database
+        run: bash scripts/ensure_analytics_database.sh
       - name: Build images
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -76,6 +78,7 @@ jobs:
             sleep 3
           done
           test "$ready" = 1
+          test "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://$ip:8080/api/analytics/status")" = 401
           "${compose[@]}" up -d --no-deps --force-recreate --pull never analytics-workers
           worker="$("${compose[@]}" ps -q analytics-workers)"
           test -n "$worker"

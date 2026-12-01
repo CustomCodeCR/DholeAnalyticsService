@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Start the actual API twice against CI-only PostgreSQL/Redis and verify JWT scopes."""
+import base64
+import hashlib
+import hmac
+import json
+import os
+from pathlib import Path
+import secrets
+import subprocess
+import time
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+import uuid
+
+base = "http://127.0.0.1:18090"
+secret = secrets.token_hex(32)
+issuer = "AnalyticsCiIssuer"
+audience = "AnalyticsCiAudience"
+env = dict(os.environ, Postgres__ConnectionString="Host=127.0.0.1;Port=5432;Database=dhole_analytics_ci;Username=analytics_ci;Password=analytics_ci_only",
+           Redis__ConnectionString="127.0.0.1:6379", Auth__Jwt__SecretKey=secret,
+           Auth__Jwt__Issuer=issuer, Auth__Jwt__Audience=audience,
+           Auth__Jwt__RequireHttpsMetadata="false", Kestrel__Endpoints__Http__Url=base,
+           ASPNETCORE_ENVIRONMENT="Production")
+expected = json.loads(Path("version.json").read_text())["version"]
+
+def token(scope):
+    def enc(data):
+        return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+    header = enc(json.dumps({"alg":"HS256","typ":"JWT"}).encode())
+    claims = enc(json.dumps({"iss":issuer,"aud":audience,"sub":str(uuid.uuid4()),
+        "jti":str(uuid.uuid4()),"exp":int(time.time())+120,"scope":scope}).encode())
+    signing = header + "." + claims
+    return signing + "." + enc(hmac.new(secret.encode(),signing.encode(),hashlib.sha256).digest())
+
+def request(path, bearer=None):
+    req = Request(base + path, headers={"Authorization": "Bearer " + bearer} if bearer else {})
+    try:
+        with urlopen(req, timeout=4) as response:
+            return response.status, response.read()
+    except HTTPError as error:
+        return error.code, error.read()
+
+def stop(process):
+    if process.poll() is None:
+        process.terminate()
+        try:
+            process.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+
+def start_api():
+    return subprocess.Popen(["dotnet","Dhole.Analytics.Api.dll"], env=env,
+        cwd="src/Dhole.Analytics.Api/bin/Release/net10.0")
+
+for attempt in range(2):
+    process = start_api()
+    try:
+        for _ in range(60):
+            if process.poll() is not None:
+                raise RuntimeError("Analytics API exited before readiness")
+            try:
+                code, body = request("/health")
+                if code == 200:
+                    assert json.loads(body)["version"] == expected
+                    break
+            except (URLError, TimeoutError):
+                pass
+            time.sleep(1)
+        else:
+            raise RuntimeError("Analytics API did not become ready")
+        path = "/api/analytics/status"
+        assert request(path)[0] == 401
+        assert request(path,token("pricing.view"))[0] == 403
+        code, body = request(path, token("analytics.dashboard.view"))
+        assert code == 200 and json.loads(body)["datasetsEnabled"] is False
+        print(f"PASS startup {attempt+1}: migrations, readiness, scopes 401/403/200")
+        if attempt == 1:
+            worker = subprocess.Popen(["dotnet","Dhole.Analytics.Workers.dll"], env=env,
+                cwd="src/Dhole.Analytics.Workers/bin/Release/net10.0")
+            try:
+                time.sleep(12)
+                assert worker.poll() is None, "Worker exited during startup"
+                print("PASS worker startup")
+            finally:
+                stop(worker)
+    finally:
+        stop(process)

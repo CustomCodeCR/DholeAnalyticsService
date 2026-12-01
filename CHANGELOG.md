@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.1.2] - 2026-11-30
+- Verify PostgreSQL migrations and Redis readiness, exercise real API startup/restart and JWT scopes in CI, provision only the environment-isolated Analytics database and verify anonymous denial on deployment.
+
 ## [0.1.1] - 2026-11-30
 - Pin .NET SDK to major 10 and report runtime version from assembly metadata. Verify the expected deployment version dynamically. Document package grant and readiness prerequisites.
 

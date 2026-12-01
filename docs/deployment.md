@@ -7,3 +7,6 @@
 
 ## Package access
 The repository GITHUB_TOKEN must have read permission on each CustomCodeFramework package and transitive dependency. Grant repository access in GitHub Packages > Package settings > Manage Actions access. Do not copy personal tokens or server secrets into files or workflow logs. CI NU1301/403 is a release blocker, not a reason to bypass validation.
+
+## Foundation runtime acceptance
+CI uses isolated PostgreSQL and Redis containers, verifies startup twice and tests 401/403/200. Deployment checks PostgreSQL and Redis readiness and anonymous denial; authenticated Gateway staging acceptance remains required. Database provisioning refuses ambiguous containers and cross-environment networks; no reset or DROP.
