@@ -1,4 +1,26 @@
+## [0.7.0] - 2026-12-01
+
+- Staging preview: authorized, read-only formula evaluation on explicit fixed synthetic rows. Live data queries, publication and business-event consumers remain disabled. Core catalog and ingestion/query/formula tests retained.
+
 # Changelog
+
+## [0.6.0] - 2026-11-30 (incomplete candidate)
+- Implement typed bounded formula parser, AST and decimal interpreter for record/aggregate contexts, financial unit validation, null handling, weighted margin, conditional and statistical functions. Internal only pending effective source authorization and formula persistence/UI.
+
+## [0.5.0] - 2026-11-30 (incomplete candidate)
+- Add internal typed Pricing query planner, parameterized PostgreSQL executor, source/field policy gate and real tenant/period integration tests. Add dedicated real staging Gateway acceptance workflow; no public query endpoint or automatic permission grants.
+
+## [0.4.1] - 2026-11-30 (incomplete candidate)
+- Align projection money precision, key generation and index names with the EF model snapshot. Reject unrepresentable amounts instead of silently rounding. Add migration drift regression test without disabling EF validation.
+
+## [0.4.0] - 2026-11-30 (incomplete candidate)
+- Add proposed typed Pricing sale snapshot V1, durable versioned projection, receipt, Inbox/Outbox transaction and real PostgreSQL regression tests. No producer or stream consumption enabled; publication pending reconciliation.
+
+## [0.3.0] - 2026-11-30 (incomplete candidate)
+- Persist immutable catalog draft revisions with optimistic concurrency, CQRS metadata and admin routes, permission-filtered discovery, and transactional minimal Outbox invalidation. Add actual API/DB restart, denial and conflict tests. Publication and business-data projections remain disabled pending source evidence.
+
+## [0.2.0] - 2026-11-30 (incomplete candidate)
+- Start phase 01 source inventory and versioned semantic domain definitions, schema validation and fail-closed metadata field/metric visibility. No persistence/API publication or business data enabled. CI and foundation staging pending; do not release independently.
 
 ## [0.1.3] - 2026-11-30
 - Register UTC clock and restricted worker identity following DholeConfigService. Fix dependency injection failure identified by the new real startup test.

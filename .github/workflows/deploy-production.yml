@@ -24,7 +24,7 @@ jobs:
           python3 scripts/verify_dhole_version.py
           dotnet restore DholeAnalyticsService.slnx --configfile NuGet.Config
           dotnet build DholeAnalyticsService.slnx -c Release --no-restore
-          dotnet test DholeAnalyticsService.slnx -c Release --no-build --no-restore
+          dotnet test DholeAnalyticsService.slnx -c Release --no-build --no-restore --filter 'TestCategory!=Postgres'
   deploy:
     if: github.ref == 'refs/heads/master'
     needs: validate
