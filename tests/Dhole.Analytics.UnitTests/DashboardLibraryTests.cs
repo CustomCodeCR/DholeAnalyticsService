@@ -30,6 +30,18 @@ public sealed class DashboardLibraryTests
         Assert.IsNull(DashboardLibraryPolicy.LiveTemplate(layout with {Widgets=[widget with {Query=query with {Measures=[new("Private","COUNT_IF(clientName = 'Private')")]}}]}));
     }
     [TestMethod]
+    public void TeamAndDepartmentAudienceMustMatchOwnerMembership()
+    {
+        var company=Guid.NewGuid();var team=Guid.NewGuid();var key=company.ToString()+"/"+team.ToString();
+        var request=new PublishDashboardRequest(Guid.NewGuid(),"team",key,true);
+        Assert.IsNotNull(DashboardLibraryPolicy.Normalize(request));
+        Assert.IsFalse(DashboardLibraryPolicy.CanPublishToOperations(request,[]));
+        Assert.IsTrue(DashboardLibraryPolicy.CanPublishToOperations(request,[new("team",key,"Team")]));
+        Assert.IsFalse(DashboardLibraryPolicy.CanPublishToOperations(request,[new("team",Guid.NewGuid().ToString()+"/"+team.ToString(),"Other company")]));
+        Assert.IsNull(DashboardLibraryPolicy.Normalize(request with {Audience="*"}));
+        Assert.IsTrue(DashboardLibraryPolicy.IsOperationsAudience("department",company.ToString()+"/COORDINACION_ORIGEN"));
+    }
+    [TestMethod]
     public void AudienceMustBeExplicit()
     {
         Assert.IsNull(DashboardLibraryPolicy.Normalize(new(Guid.NewGuid(),"everyone","*")));

@@ -66,11 +66,14 @@ public sealed class DashboardLibraryStore(ServiceDbContext db,IDashboardWorkspac
         return row is null?null:new(row.Revision,JsonSerializer.Deserialize<WorkspaceDocument>(row.DocumentJson,JsonOptions)
             ??throw new InvalidOperationException("Invalid revision"));
     }
-    private IQueryable<SharedDashboardRow> Visible(Guid owner,string[] roles)
+    private IQueryable<SharedDashboardRow> Visible(Guid owner,string[] roles,OperationsAudience[]? memberships)
     {
         var id=owner.ToString();
+        var teams=(memberships??[]).Where(m=>m.Kind=="team"&&DashboardLibraryPolicy.IsOperationsAudience(m.Kind,m.Key)).Select(m=>m.Key).Distinct().ToArray();
+        var departments=(memberships??[]).Where(m=>m.Kind=="department"&&DashboardLibraryPolicy.IsOperationsAudience(m.Kind,m.Key)).Select(m=>m.Key).Distinct().ToArray();
         return db.SharedDashboards.AsNoTracking().Where(x=>x.OwnerId==owner||
-            x.AudienceKind=="user"&&x.Audience==id||x.AudienceKind=="role"&&roles.Contains(x.Audience));
+            x.AudienceKind=="user"&&x.Audience==id||x.AudienceKind=="role"&&roles.Contains(x.Audience)||
+            x.AudienceKind=="team"&&teams.Contains(x.Audience)||x.AudienceKind=="department"&&departments.Contains(x.Audience));
     }
     private static SharedDashboard? Resolve(SharedDashboardRow row,DashboardWorkspaceRow? workspace,Guid viewer)
     {
@@ -81,16 +84,16 @@ public sealed class DashboardLibraryStore(ServiceDbContext db,IDashboardWorkspac
         if(current is null)return row.OwnerId==viewer?published with {Available=false}:null;
         return published with {Dashboard=current,LayoutRevision=workspace!.Revision};
     }
-    public async Task<IReadOnlyList<SharedDashboard>> ListAsync(Guid owner,string[] roles,CancellationToken ct)
+    public async Task<IReadOnlyList<SharedDashboard>> ListAsync(Guid owner,string[] roles,CancellationToken ct,OperationsAudience[]? memberships=null)
     {
-        var rows=await Visible(owner,roles).OrderByDescending(x=>x.PublishedAtUtc).ThenBy(x=>x.Id).Take(100).ToListAsync(ct);
+        var rows=await Visible(owner,roles,memberships).OrderByDescending(x=>x.PublishedAtUtc).ThenBy(x=>x.Id).Take(100).ToListAsync(ct);
         var ownerIds=rows.Where(r=>r.LiveDashboardId.HasValue).Select(r=>r.OwnerId).Distinct().ToArray();
         var owners=await db.DashboardWorkspaces.AsNoTracking().Where(x=>ownerIds.Contains(x.OwnerId)).ToDictionaryAsync(x=>x.OwnerId,ct);
         return rows.Select(row=>Resolve(row,owners.GetValueOrDefault(row.OwnerId),owner)).OfType<SharedDashboard>().ToArray();
     }
-    public async Task<SharedDashboard?> GetAsync(Guid owner,string[] roles,Guid id,CancellationToken ct)
+    public async Task<SharedDashboard?> GetAsync(Guid owner,string[] roles,Guid id,CancellationToken ct,OperationsAudience[]? memberships=null)
     {
-        var row=await Visible(owner,roles).SingleOrDefaultAsync(x=>x.Id==id,ct);
+        var row=await Visible(owner,roles,memberships).SingleOrDefaultAsync(x=>x.Id==id,ct);
         if(row is null)return null;
         var workspace=row.LiveDashboardId.HasValue?await db.DashboardWorkspaces.AsNoTracking().SingleOrDefaultAsync(x=>x.OwnerId==row.OwnerId,ct):null;
         return Resolve(row,workspace,owner);
