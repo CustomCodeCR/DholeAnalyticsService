@@ -53,16 +53,23 @@ internal static class StudioEndpoints
             }
             IReadOnlyList<JsonElement> rows=await LoadRows(source,StudioCatalog.Fields(h.User,source),client,gateway,authorization,token,q);
             var baseCount=rows.Count;
+            var preserve=q.JoinMode=="left";
+            var unmatched=new HashSet<string>(StringComparer.Ordinal);
             foreach(var relation in dataset.Relationships??[])
             {
                 var target=StudioCatalog.Find(relation.Dataset)!;
                 var targetFields=StudioCatalog.Fields(h.User,target);
                 if(!targetFields.Any(f=>f.Key==target.Identity)||!StudioCatalog.Fields(h.User,source).Any(f=>f.Key==relation.ForeignKey)||relation.Fields.Any(k=>!targetFields.Any(f=>f.Key==k)))return Results.Forbid();
                 var right=await LoadRows(target,targetFields,client,gateway,authorization,token);
-                rows=StudioJoin.Apply(rows,right,relation,target.Identity,token);
+                rows=StudioJoin.Apply(rows,right,relation,target.Identity,token,preserve,preserve?row=>
+                {
+                    if(!row.TryGetProperty(source.Identity,out var id)||id.ValueKind!=JsonValueKind.String||string.IsNullOrWhiteSpace(id.GetString()))
+                        throw new FormulaException("studio.relationship.cardinality");
+                    unmatched.Add(id.GetString()!);
+                }:null);
             }
             var result=StudioEngine.Execute(q,dataset,fields,rows,token);
-            return Results.Ok(result with {UnmatchedRows=dataset.Relationships is {Length:>0}?baseCount-rows.Count:null});
+            return Results.Ok(result with {UnmatchedRows=dataset.Relationships is {Length:>0}?(preserve?unmatched.Count:baseCount-rows.Count):null});
         }
         catch(SourceException ex){return ex.Status==403?Results.Forbid():Results.Json(new {code=ex.Code},statusCode:ex.Status);}
         catch(FormulaException ex){return Results.BadRequest(new {code=ex.Code});}

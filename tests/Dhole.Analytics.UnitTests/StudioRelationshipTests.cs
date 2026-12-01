@@ -39,4 +39,24 @@ public class StudioRelationshipTests
         var result=StudioEngine.Execute(query,d,d.Fields,[Row("{\"priority\":5,\"status\":\"Open\"}"),Row("{\"priority\":9,\"status\":\"Closed\"}")],default);
         Assert.AreEqual(5m,result.Rows[0].Values[0]);
     }
+
+    [TestMethod]
+    public void OptionalRelationPreservesLeftGrainAndNeverInventsRestrictedFields()
+    {
+        const string account="11111111-1111-1111-1111-111111111111";
+        var left=new[]{Row("""{"accountId":"11111111-1111-1111-1111-111111111111","status":"Open"}"""),Row("""{"accountId":"22222222-2222-2222-2222-222222222222","status":"Open"}""")};
+        var right=new[]{Row("""{"id":"11111111-1111-1111-1111-111111111111","displayName":"Allowed"}""")};
+        var rel=new StudioRelationship("crm.accounts","accountId","CRM",["displayName"]);
+        var unmatched=0;
+        var joined=StudioJoin.Apply(left,right,rel,"id",default,true,_=>unmatched++);
+        Assert.AreEqual(2,joined.Count);
+        Assert.AreEqual(1,unmatched);
+        Assert.AreEqual("Allowed",joined[0].GetProperty("CRM_displayName").GetString());
+        Assert.IsFalse(joined[1].TryGetProperty("CRM_displayName",out _));
+        Assert.ThrowsExactly<FormulaException>(()=>StudioJoin.Apply(left,[right[0],right[0]],rel,"id",default,true));
+        var q=new StudioQuery("operations.cases",["CRM_displayName"],[new("Count","COUNT()")],Relations:["CRM"],JoinMode:"left");
+        Assert.IsTrue(StudioCatalog.ValidShape(q));
+        Assert.IsFalse(StudioCatalog.ValidShape(q with {JoinMode:"full"}));
+        Assert.IsFalse(StudioCatalog.ValidShape(q with {Dimensions=[],Relations=[]}));
+    }
 }

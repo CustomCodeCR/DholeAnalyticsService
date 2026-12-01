@@ -10,7 +10,7 @@ public sealed record StudioRelationship(string Dataset, string ForeignKey, strin
 public sealed record StudioMeasure(string Label, string Expression, string? Window = null, int? WindowSize = null);
 public sealed record StudioFilter(string Field, string Value, string? Op = null);
 public sealed record StudioQuery(string Dataset, string[] Dimensions, StudioMeasure[] Measures, StudioFilter[]? Filters = null,
-    int Limit = 100, string? Sort = null, string? From = null, string? To = null, string[]? Relations = null);
+    int Limit = 100, string? Sort = null, string? From = null, string? To = null, string[]? Relations = null, string? JoinMode = null);
 public static class StudioCatalog
 {
     private static StudioField T(string key, string es, string en, string? scope = null) => new(key, es, en, "text", Scope: scope);
@@ -178,6 +178,7 @@ public static class StudioCatalog
     {
         if(q is null||Resolve(q) is not { } d||q.Dimensions is null||q.Measures is null||
             q.Dimensions.Length>6||q.Measures.Length is <1 or >12||q.Limit is <1 or >500||
+            q.JoinMode is not (null or "inner" or "left")||q.JoinMode=="left"&&(d.Relationships?.Length??0)==0||
             q.Sort is not (null or "label" or "asc" or "desc")||!ValidDate(q.From)||!ValidDate(q.To)||
             q.From is not null&&q.To is not null&&string.CompareOrdinal(q.From,q.To)>0) return false;
         if(q.Dimensions.Distinct(StringComparer.Ordinal).Count()!=q.Dimensions.Length||
