@@ -37,6 +37,6 @@ public class StudioTests
     public void RejectUnknownDatasetAndUnboundedGroups()
     {
         Assert.IsFalse(StudioCatalog.ValidShape(new("http://example.com",[],[new("Count","COUNT()")])));
-        Assert.IsFalse(StudioCatalog.ValidShape(new("operations.cases",["status","teamName","id","idtra"],[new("Count","COUNT()")])));
+        Assert.IsFalse(StudioCatalog.ValidShape(new("operations.cases",["status","teamName","id","idtra","month","day","year"],[new("Count","COUNT()")])));
     }
 }

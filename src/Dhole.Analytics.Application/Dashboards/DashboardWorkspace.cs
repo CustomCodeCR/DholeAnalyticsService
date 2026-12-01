@@ -6,9 +6,9 @@ using CustomCodeFramework.Cqrs.Queries;
 namespace Dhole.Analytics.Application.Dashboards;
 
 public sealed record DashboardWidget(Guid Id, string Metric, string Kind, string Group, string Size, string? Title,
-    string? FilterGroup = null, string? FilterValue = null, string? Sort = null, int? Limit = null, StudioQuery? Query = null);
+    string? FilterGroup = null, string? FilterValue = null, string? Sort = null, int? Limit = null, StudioQuery? Query = null, decimal? Goal = null, string? GoalDirection = null);
 public sealed record DashboardLayout(Guid Id, string Name, string? From, string? To, IReadOnlyList<DashboardWidget> Widgets);
-public sealed record WorkspaceDocument(IReadOnlyList<DashboardLayout> Dashboards);
+public sealed record WorkspaceDocument(IReadOnlyList<DashboardLayout> Dashboards, Guid? HomeDashboardId = null);
 public sealed record DashboardWorkspace(long Revision, WorkspaceDocument Document);
 public sealed record SaveWorkspaceRequest(long ExpectedRevision, WorkspaceDocument Document);
 public sealed record SaveWorkspaceResult(string Status, DashboardWorkspace? Workspace);
@@ -49,7 +49,7 @@ public static class WorkspacePolicy
     }
     public static bool Valid(WorkspaceDocument? doc)
     {
-        if (doc?.Dashboards is null || doc.Dashboards.Count > 30) return false;
+        if (doc?.Dashboards is null || doc.Dashboards.Count > 30 || doc.HomeDashboardId is { } home && !doc.Dashboards.Any(d=>d?.Id==home)) return false;
         var ids = new HashSet<Guid>();
         foreach (var d in doc.Dashboards)
         {
@@ -63,14 +63,20 @@ public static class WorkspacePolicy
                 if (w.Metric == "studio")
                 {
                     if (!StudioCatalog.ValidShape(w.Query) || w.Query!.From is not null || w.Query.To is not null ||
-                        w.Kind is not ("kpi" or "bar" or "table" or "line" or "doughnut") ||
+                        w.Kind is not ("kpi" or "bar" or "table" or "line" or "doughnut" or "horizontal" or "area" or "stacked" or "pivot" or "combo" or "scatter" or "funnel" or "heatmap" or "gauge" or "waterfall" or "treemap") ||
                         w.Size is not ("compact" or "small" or "medium" or "wide") || (w.Title?.Length ?? 0) > 120 ||
-                        (w.Kind == "kpi") != (w.Query.Dimensions.Length == 0) ||
-                        w.Kind == "doughnut" && w.Query.Measures.Length != 1 || w.Group != "none" ||
+                        (w.Kind is "kpi" or "gauge") != (w.Query.Dimensions.Length == 0) ||
+                        w.Kind is "gauge" or "funnel" or "waterfall" or "treemap" && w.Query.Measures.Length!=1 ||
+                        w.Kind is "combo" or "scatter" && w.Query.Measures.Length!=2 ||
+                        w.Kind=="heatmap"&&(w.Query.Dimensions.Length!=2||w.Query.Measures.Length!=1) ||
+                        w.Goal is not null && (w.Kind is not ("kpi" or "gauge")||w.Query.Measures.Length!=1||w.GoalDirection is not ("gte" or "lte")) ||
+                        w.Goal is null && w.GoalDirection is not null ||
+                        w.Kind=="gauge"&&(w.Goal is null or <=0 || w.GoalDirection!="gte") ||
+                        w.Kind == "doughnut" && w.Query.Measures.Length != 1 || w.Kind == "pivot" && w.Query.Dimensions.Length < 2 || w.Group != "none" ||
                         w.FilterGroup is not null || w.FilterValue is not null || w.Sort is not null || w.Limit is not null) return false;
                     continue;
                 }
-                if (w.Query is not null || !Metrics.Contains(w.Metric) ||
+                if (w.Query is not null || w.Goal is not null || w.GoalDirection is not null || !Metrics.Contains(w.Metric) ||
                     w.Kind is not ("kpi" or "bar" or "table" or "line" or "doughnut") || !GroupAllowed(w.Metric, w.Group) ||
                     w.Size is not ("compact" or "small" or "medium" or "wide") || (w.Title?.Length ?? 0) > 120 ||
                     (w.Kind == "kpi") != (w.Group == "none") ||
@@ -112,6 +118,9 @@ public sealed class SaveWorkspaceHandler(IDashboardWorkspaceStore store) : IComm
             old.Keys.Except(next.Keys).Any() && !AnalyticsAuthorization.HasScope(user, "analytics.dashboard.delete") ||
             next.Keys.Intersect(old.Keys).Any(id => !Same(old[id],next[id])) && !AnalyticsAuthorization.HasScope(user, "analytics.dashboard.edit"))
             return new("forbidden", null);
+        var oldGoals=current.Document.Dashboards.SelectMany(d=>d.Widgets).Where(w=>w.Goal is not null).ToDictionary(w=>w.Id,w=>(w.Goal,w.GoalDirection));
+        var newGoals=request.Document.Dashboards.SelectMany(d=>d.Widgets).Where(w=>w.Goal is not null).ToDictionary(w=>w.Id,w=>(w.Goal,w.GoalDirection));
+        if(!AnalyticsAuthorization.HasScope(user,"analytics.goal.manage")&&newGoals.Any(p=>!oldGoals.TryGetValue(p.Key,out var prior)||prior!=p.Value))return new("forbidden",null);
         var saved = await store.SaveAsync(owner, request.ExpectedRevision, request.Document, cancellationToken);
         return saved is null ? new("conflict", null) : new("saved", saved);
     }

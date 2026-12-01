@@ -46,6 +46,7 @@ public sealed class DashboardWorkspaceStore(ServiceDbContext db) : IDashboardWor
         row.Revision = checked(revision + 1);
         row.DocumentJson = JsonSerializer.Serialize(document, JsonOptions);
         row.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        db.DashboardWorkspaceRevisions.Add(new DashboardWorkspaceRevisionRow {OwnerId=owner,Revision=row.Revision,DocumentJson=row.DocumentJson,SavedAtUtc=row.UpdatedAtUtc});
         // Only a minimal invalidation; never publish the layout or source values.
         db.OutboxMessages.Add(new OutboxMessage {
             EventId = Guid.NewGuid(), EventName = "analytics.workspace.changed.v1", EventType = "analytics.workspace.changed.v1",
@@ -54,7 +55,7 @@ public sealed class DashboardWorkspaceStore(ServiceDbContext db) : IDashboardWor
         });
         try { await db.SaveChangesAsync(ct); return Decode(row); }
         catch (DbUpdateConcurrencyException) { db.ChangeTracker.Clear(); return null; }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException pg && pg.SqlState == PostgresErrorCodes.UniqueViolation && pg.ConstraintName == "p_k_dashboard_workspaces")
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException pg && pg.SqlState == PostgresErrorCodes.UniqueViolation && pg.ConstraintName is "p_k_dashboard_workspaces" or "p_k_dashboard_workspace_revisions")
         { db.ChangeTracker.Clear(); return null; }
     }
 }

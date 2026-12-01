@@ -58,6 +58,29 @@ namespace Dhole.Analytics.Persistence.Migrations
                     b.ToTable("dashboard_workspaces", "analytics");
                 });
 
+            modelBuilder.Entity("Dhole.Analytics.Persistence.Dashboards.DashboardWorkspaceRevisionRow", b =>
+                {
+                    b.Property<Guid>("OwnerId").HasColumnType("uuid").HasColumnName("owner_id");
+                    b.Property<long>("Revision").HasColumnType("bigint").HasColumnName("revision");
+                    b.Property<string>("DocumentJson").IsRequired().HasColumnType("jsonb").HasColumnName("document_json");
+                    b.Property<DateTimeOffset>("SavedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("saved_at_utc");
+                    b.HasKey("OwnerId","Revision").HasName("p_k_dashboard_workspace_revisions");
+                    b.ToTable("dashboard_workspace_revisions","analytics");
+                });
+            modelBuilder.Entity("Dhole.Analytics.Persistence.Dashboards.SharedDashboardRow", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedNever().HasColumnType("uuid").HasColumnName("id");
+                    b.Property<Guid>("OwnerId").HasColumnType("uuid").HasColumnName("owner_id");
+                    b.Property<string>("AudienceKind").IsRequired().HasMaxLength(16).HasColumnType("character varying(16)").HasColumnName("audience_kind");
+                    b.Property<string>("Audience").IsRequired().HasMaxLength(120).HasColumnType("character varying(120)").HasColumnName("audience");
+                    b.Property<string>("DocumentJson").IsRequired().HasColumnType("jsonb").HasColumnName("document_json");
+                    b.Property<DateTimeOffset>("PublishedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("published_at_utc");
+                    b.Property<Guid?>("LiveDashboardId").HasColumnType("uuid").HasColumnName("live_dashboard_id");
+                    b.HasKey("Id").HasName("p_k_shared_dashboards");
+                    b.HasIndex("OwnerId").HasDatabaseName("ix_shared_dashboards_owner");
+                    b.HasIndex("AudienceKind","Audience").HasDatabaseName("ix_shared_dashboards_audience");
+                    b.ToTable("shared_dashboards","analytics");
+                });
             modelBuilder.Entity("Dhole.Analytics.Persistence.Ingestion.PricingSaleCurrentRow", b =>
                 {
                     b.Property<Guid>("CompanyId").HasColumnType("uuid").HasColumnName("company_id");
