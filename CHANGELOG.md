@@ -1,3 +1,7 @@
+## [0.17.0] - 2026-12-01
+
+- Add Operations case warehouse candidate contract, PostgreSQL current/history/receipt projections, transactional Inbox/Outbox invalidation, tenant-qualified indexes, microsecond timestamp normalization and migration/integration tests. Producer, Redis consumption, source ACL and publication remain disabled pending owner contract and acceptance. CI/staging pending.
+
 ## [0.16.0] - 2026-12-01
 
 - Add explicit typed numeric thresholds and Costa Rica calendar-day formula comparisons; reject incompatible units and invalid dates, preserve nulls and validate both incremental and bounded engines. Candidate CI/staging pending.

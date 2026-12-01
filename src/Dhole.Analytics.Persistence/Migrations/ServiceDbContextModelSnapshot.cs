@@ -81,6 +81,63 @@ namespace Dhole.Analytics.Persistence.Migrations
                     b.HasIndex("AudienceKind","Audience").HasDatabaseName("ix_shared_dashboards_audience");
                     b.ToTable("shared_dashboards","analytics");
                 });
+            modelBuilder.Entity("Dhole.Analytics.Persistence.Ingestion.OperationsCaseCurrentRow", b =>
+                {
+                    b.Property<Guid>("CompanyId").ValueGeneratedNever().HasColumnType("uuid").HasColumnName("company_id");
+                    b.Property<Guid>("CaseId").ValueGeneratedNever().HasColumnType("uuid").HasColumnName("case_id");
+                    b.Property<long>("AggregateVersion").IsConcurrencyToken().HasColumnType("bigint").HasColumnName("aggregate_version");
+                    b.Property<string>("Idtra").IsRequired().HasMaxLength(100).HasColumnType("character varying(100)").HasColumnName("idtra");
+                    b.Property<Guid>("AccountId").HasColumnType("uuid").HasColumnName("account_id");
+                    b.Property<Guid?>("SourceQuoteId").HasColumnType("uuid").HasColumnName("source_quote_id");
+                    b.Property<Guid?>("SourceQuoteOptionId").HasColumnType("uuid").HasColumnName("source_quote_option_id");
+                    b.Property<string>("ModalityCode").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)").HasColumnName("modality_code");
+                    b.Property<string>("Status").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)").HasColumnName("status");
+                    b.Property<string>("ApertureType").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)").HasColumnName("aperture_type");
+                    b.Property<string>("OriginCountryCode").HasMaxLength(16).HasColumnType("character varying(16)").HasColumnName("origin_country_code");
+                    b.Property<string>("DestinationCountryCode").HasMaxLength(16).HasColumnType("character varying(16)").HasColumnName("destination_country_code");
+                    b.Property<DateTimeOffset>("CreatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("created_at_utc");
+                    b.Property<DateTimeOffset>("UpdatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("updated_at_utc");
+                    b.Property<DateTimeOffset>("IngestedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("ingested_at_utc");
+                    b.HasKey("CompanyId", "CaseId").HasName("p_k_operations_cases_current");
+                    b.HasIndex("CompanyId", "CreatedAtUtc").HasDatabaseName("ix_operations_cases_company_created");
+                    b.ToTable("operations_cases_current", "analytics");
+                });
+
+            modelBuilder.Entity("Dhole.Analytics.Persistence.Ingestion.OperationsCaseRevisionRow", b =>
+                {
+                    b.Property<Guid>("CompanyId").ValueGeneratedNever().HasColumnType("uuid").HasColumnName("company_id");
+                    b.Property<Guid>("CaseId").ValueGeneratedNever().HasColumnType("uuid").HasColumnName("case_id");
+                    b.Property<long>("AggregateVersion").ValueGeneratedNever().HasColumnType("bigint").HasColumnName("aggregate_version");
+                    b.Property<string>("Idtra").IsRequired().HasMaxLength(100).HasColumnType("character varying(100)").HasColumnName("idtra");
+                    b.Property<Guid>("AccountId").HasColumnType("uuid").HasColumnName("account_id");
+                    b.Property<Guid?>("SourceQuoteId").HasColumnType("uuid").HasColumnName("source_quote_id");
+                    b.Property<Guid?>("SourceQuoteOptionId").HasColumnType("uuid").HasColumnName("source_quote_option_id");
+                    b.Property<string>("ModalityCode").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)").HasColumnName("modality_code");
+                    b.Property<string>("Status").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)").HasColumnName("status");
+                    b.Property<string>("ApertureType").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)").HasColumnName("aperture_type");
+                    b.Property<string>("OriginCountryCode").HasMaxLength(16).HasColumnType("character varying(16)").HasColumnName("origin_country_code");
+                    b.Property<string>("DestinationCountryCode").HasMaxLength(16).HasColumnType("character varying(16)").HasColumnName("destination_country_code");
+                    b.Property<DateTimeOffset>("CreatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("created_at_utc");
+                    b.Property<DateTimeOffset>("UpdatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("updated_at_utc");
+                    b.Property<DateTimeOffset>("IngestedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("ingested_at_utc");
+                    b.HasKey("CompanyId", "CaseId", "AggregateVersion").HasName("p_k_operations_case_revisions");
+                    b.HasIndex("CompanyId", "UpdatedAtUtc").HasDatabaseName("ix_operations_revisions_company_updated");
+                    b.ToTable("operations_case_revisions", "analytics");
+                });
+
+            modelBuilder.Entity("Dhole.Analytics.Persistence.Ingestion.OperationsCaseReceiptRow", b =>
+                {
+                    b.Property<Guid>("EventId").ValueGeneratedNever().HasColumnType("uuid").HasColumnName("event_id");
+                    b.Property<Guid>("CompanyId").HasColumnType("uuid").HasColumnName("company_id");
+                    b.Property<Guid>("CaseId").HasColumnType("uuid").HasColumnName("case_id");
+                    b.Property<long>("AggregateVersion").HasColumnType("bigint").HasColumnName("aggregate_version");
+                    b.Property<string>("SnapshotHash").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)").HasColumnName("snapshot_hash");
+                    b.Property<DateTimeOffset>("IngestedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("ingested_at_utc");
+                    b.HasKey("EventId").HasName("p_k_operations_case_receipts");
+
+                    b.ToTable("operations_case_receipts", "analytics");
+                });
+
             modelBuilder.Entity("Dhole.Analytics.Persistence.Ingestion.PricingSaleCurrentRow", b =>
                 {
                     b.Property<Guid>("CompanyId").HasColumnType("uuid").HasColumnName("company_id");
