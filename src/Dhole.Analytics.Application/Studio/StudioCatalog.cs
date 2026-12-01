@@ -3,7 +3,7 @@ using Dhole.Analytics.Application.Formulas;
 
 namespace Dhole.Analytics.Application.Studio;
 
-public sealed record StudioField(string Key, string Label, string LabelEn, string Type, string? Unit = null, string? Scope = null);
+public sealed record StudioField(string Key, string Label, string LabelEn, string Type, string? Unit = null, string? Scope = null, string? SourcePath = null);
 public sealed record StudioDataset(string Key, string Label, string LabelEn, string Path, string Shape, string Identity,
     string DateField, string[] Scopes, StudioField[] Fields, string? Currency = null, string? CurrencyField = null, bool AcceptedOnly = false, string? BaseDataset = null, StudioRelationship[]? Relationships = null);
 public sealed record StudioRelationship(string Dataset, string ForeignKey, string Prefix, string[] Fields);
@@ -66,7 +66,24 @@ public static class StudioCatalog
         Opportunities(),Opportunities("USD"),Opportunities("CRC"),Opportunities("EUR"),
         Srm("suppliers","Proveedores","Suppliers","srm.supplier.read"),
         Srm("evaluations","Evaluaciones","Evaluations","srm.performance.read"),
-        Srm("contracts","Contratos","Contracts","srm.contract.read")
+        Srm("contracts","Contratos","Contracts","srm.contract.read"),
+        new("config.catalogItems","Catálogos y datos maestros","Catalogs and master data","/api/config/catalog-items","pagedNumber","id","createdAt",["config.catalog-items.view"],
+            [T("id","Identificador","Identifier"),T("catalogGroupCode","Grupo","Group"),T("catalogGroupSlug","Categoría","Category"),T("code","Código","Code"),T("name","Nombre","Name"),T("value","Valor","Value"),B("isActive","Activo","Active"),B("isSystem","Sistema","System"),..Dates("createdAt"),D("updatedAt","Actualización","Updated")]),
+        new("auth.users","Usuarios y estado de acceso","Users and access status","/api/auth/users","pagedNumber","id","",["auth.users.view"],
+            [T("id","Identificador","Identifier"),T("displayName","Usuario","User"),T("userTypeName","Tipo usuario","User type"),B("isActive","Activo","Active"),B("isLocked","Bloqueado","Locked"),D("lastLoginAt","Último acceso","Last login")]),
+        new("auth.roles","Roles","Roles","/api/auth/roles","pagedNumber","id","",["auth.roles.view"],
+            [T("id","Identificador","Identifier"),T("name","Rol","Role"),B("isSystemRole","Sistema","System"),B("isActive","Activo","Active")]),
+        new("audit.events","Eventos de auditoría","Audit events","/api/auditlogs/events","pagedNumber","id","occurredAt",["auditlogs.events.view"],
+            [T("id","Identificador","Identifier"),T("sourceService","Servicio","Service"),T("entityType","Entidad","Entity"),T("action","Acción","Action"),T("eventType","Tipo evento","Event type"),T("userName","Responsable","Actor"),B("hasError","Error","Error"),B("hasBeforeJson","Tiene antes","Has before"),B("hasAfterJson","Tiene después","Has after"),..Dates("occurredAt"),D("createdAt","Creación","Created")]),
+        new("storage.files","Documentos y almacenamiento","Documents and storage","/api/storage/api/v1/storage/files","pagedNumber","id","createdAt",["storage.files.view"],
+            [T("id","Identificador","Identifier"),T("providerName","Proveedor almacenamiento","Storage provider"),T("providerType","Tipo proveedor","Provider type"),T("contentType","Tipo documento","Content type"),T("extension","Extensión","Extension"),T("status","Estado","Status"),T("sourceService","Servicio","Service"),T("entityType","Entidad","Entity"),N("sizeInBytes","Tamaño","Size","bytes"),N("referenceCount","Referencias","References"),N("versionCount","Versiones","Versions"),..Dates("createdAt")]),
+        new("notifications.inbox","Mis notificaciones","My notifications","/api/notifications/inbox","pagedNumber","recipientId","createdAtUtc",[],
+            [T("recipientId","Identificador","Identifier"),T("notificationType","Tipo","Type"),T("entityType","Entidad","Entity"),..Dates("createdAtUtc"),D("readAtUtc","Lectura","Read"),B("is_read","Leída","Read"),N("read_hours","Tiempo hasta lectura","Time to read","h")]),
+        new("extraction.emailJobs","Trabajos de extracción de correo","Email extraction jobs","/api/data-extraction/email/queue/jobs","pagedNumber","id","createdAtUtc",["ai.execution.view"],
+            [T("id","Identificador","Identifier"),T("sourceType","Tipo fuente","Source type"),T("status","Estado","Status"),T("lastErrorCode","Código error","Error code"),N("attemptCount","Intentos","Attempts"),N("confidenceScore","Confianza","Confidence"),..Dates("createdAtUtc"),D("startedAt","Inicio","Started"),D("finishedAt","Fin","Finished"),N("processing_hours","Duración","Duration","h")]),
+        new("ai.executions","Ejecuciones de IA","AI executions","/api/ai/executions","pagedNumber","id","startedAtUtc",["ai.execution.view"],
+            [T("id","Identificador","Identifier"),T("profileKey","Perfil","Profile"),T("executionType","Tipo ejecución","Execution type"),T("status","Estado","Status"),T("providerType","Proveedor","Provider"),T("modelName","Modelo","Model"),T("errorCode","Código error","Error code"),
+             N("durationMilliseconds","Duración","Duration","ms"),N("inputTokens","Tokens de entrada","Input tokens") with {SourcePath="tokenUsage.inputTokens"},N("outputTokens","Tokens de salida","Output tokens") with {SourcePath="tokenUsage.outputTokens"},N("totalTokens","Tokens totales","Total tokens") with {SourcePath="tokenUsage.totalTokens"},..Dates("startedAtUtc"),D("completedAtUtc","Fin","Completed")])
     ];
     private static StudioDataset Related(string key,string es,string en,string baseKey,params StudioRelationship[] relations)
     {

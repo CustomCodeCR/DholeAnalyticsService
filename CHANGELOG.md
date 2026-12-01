@@ -1,6 +1,6 @@
 ## [0.11.0] - 2026-12-01
 
-- Add owner-authorized many-to-one cross-domain datasets for Operations, CRM and Pricing, CRM activities, conditional SUM_IF, richer date dimensions and structured group keys. Expand query configuration limits and visual contract. No monetary duplication across case grain. Candidate pending CI and staging.
+- Add owner-authorized many-to-one cross-domain datasets for Operations, CRM and Pricing, CRM activities, conditional SUM_IF, richer date dimensions and structured group keys. Expand query configuration limits and visual contract. Add master-data, user/role, audit, storage, own notifications, email-extraction and AI execution sources using existing owner REST permissions and explicit scalar fields. No raw payloads, credentials or document bodies. No monetary duplication across case grain. Candidate pending CI and staging.
 
 ## [0.10.0] - 2026-12-01
 

@@ -71,7 +71,8 @@ internal static class StudioEndpoints
             var rows=new List<JsonElement>();var seen=new HashSet<string>(StringComparer.Ordinal);int? total=null;
             for(var page=1;page<=StudioEngine.MaxRows;page++)
             {
-                var path=dataset.Path+(dataset.Shape=="paged"?$"?page={page}&pageSize=100":"");
+                var paged=dataset.Shape is "paged" or "pagedNumber";
+                var path=dataset.Path+(paged?$"?{(dataset.Shape=="pagedNumber"?"pageNumber":"page")}={page}&pageSize=100":"");
                 using var request=new HttpRequestMessage(HttpMethod.Get,new Uri(gateway,path));
                 request.Headers.Authorization=authorization;
                 request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
@@ -80,9 +81,9 @@ internal static class StudioEndpoints
                 if(!response.IsSuccessStatusCode)throw new SourceException(503,"studio.source.unavailable");
                 using var json=JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(token));
                 var root=Unwrap(json.RootElement);
-                if(dataset.Shape=="paged")
+                if(paged)
                 {
-                    if(root.ValueKind!=JsonValueKind.Object||!root.TryGetProperty("total",out var t)||!t.TryGetInt32(out var count)||count<0||
+                    if(root.ValueKind!=JsonValueKind.Object||!(root.TryGetProperty("total",out var t)||root.TryGetProperty("totalCount",out t))||!t.TryGetInt32(out var count)||count<0||
                         !root.TryGetProperty("items",out var items)||items.ValueKind!=JsonValueKind.Array)throw new SourceException(503,"studio.source.contract");
                     if(count>StudioEngine.MaxRows)throw new SourceException(400,"studio.source.row-limit");
                     if(total is not null&&total!=count)throw new SourceException(409,"studio.source.changed");
@@ -103,7 +104,7 @@ internal static class StudioEndpoints
                     if(rows.Count>=StudioEngine.MaxRows)throw new SourceException(400,"studio.source.row-limit");
                     // Only selected authorized fields enter the calculation or survive the source response.
                     var safe=new Dictionary<string,JsonElement>(StringComparer.Ordinal);
-                    foreach(var field in fields)if(row.TryGetProperty(field.Key,out var value))safe[field.Key]=value;
+                    foreach(var field in fields)if(TryReadField(row,field,out var value))safe[field.Key]=value;
                     rows.Add(JsonSerializer.SerializeToElement(safe));
                 }
                 if(total is null||rows.Count==total)break;
@@ -112,6 +113,16 @@ internal static class StudioEndpoints
             if(total is not null&&rows.Count!=total)throw new SourceException(409,"studio.source.changed");
 
         return rows;
+    }
+    private static bool TryReadField(JsonElement row,StudioField field,out JsonElement value)
+    {
+        value=row;
+        foreach(var part in (field.SourcePath??field.Key).Split('.'))
+        {
+            if(value.ValueKind!=JsonValueKind.Object||!value.TryGetProperty(part,out var next)){value=default;return false;}
+            value=next;
+        }
+        return value.ValueKind is JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False or JsonValueKind.Null;
     }
     private static JsonElement Unwrap(JsonElement root)
     {

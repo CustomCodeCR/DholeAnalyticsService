@@ -64,7 +64,15 @@ public static class StudioEngine
                 row["response_hours"]=(decimal)(finish-start).TotalHours;
                 if(row.GetValueOrDefault("dueAtUtc") is DateTimeOffset due)row["within_sla"]=finish<=due;
             }
-            if((q.From is not null||q.To is not null)&&(local is null||
+            if(allowed.ContainsKey("is_read"))
+            {
+                row["is_read"]=row.GetValueOrDefault("readAtUtc") is DateTimeOffset;
+                if(row.GetValueOrDefault("createdAtUtc") is DateTimeOffset created&&row.GetValueOrDefault("readAtUtc") is DateTimeOffset read&&read>=created)
+                    row["read_hours"]=(decimal)(read-created).TotalHours;
+            }
+            if(allowed.ContainsKey("processing_hours")&&row.GetValueOrDefault("startedAt") is DateTimeOffset ps&&row.GetValueOrDefault("finishedAt") is DateTimeOffset pe&&pe>=ps)
+                row["processing_hours"]=(decimal)(pe-ps).TotalHours;
+            if(dataset.DateField.Length>0&&(q.From is not null||q.To is not null)&&(local is null||
                 q.From is not null&&string.CompareOrdinal(local,q.From)<0||q.To is not null&&string.CompareOrdinal(local,q.To)>0))continue;
             if((q.Filters??[]).Any(f=>!string.Equals(Label(row.GetValueOrDefault(f.Field)),f.Value,StringComparison.Ordinal)))continue;
             var labels=q.Dimensions.Select(k=>Label(row.GetValueOrDefault(k))).ToArray();
