@@ -1,3 +1,7 @@
+## [0.8.1] - 2026-12-01
+
+- Use persistent local base-image and BuildKit cache on automatic staging deployments; refresh upstream base images on manual runs. Preserve database migrations, API/worker readiness and existing validation; record end-to-end 300-second SLO including runner queue when available.
+
 ## [0.8.0] - 2026-12-01
 
 - Add private, durable dashboard workspaces with typed layout validation, independent create/edit/delete scopes, optimistic revision checks and transactional Outbox invalidation. Persist configuration only, never source rows. Add real restart and isolation tests.
