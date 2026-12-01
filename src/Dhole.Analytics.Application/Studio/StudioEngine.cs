@@ -4,7 +4,7 @@ using Dhole.Analytics.Application.Formulas;
 
 namespace Dhole.Analytics.Application.Studio;
 
-public sealed record StudioResultRow(string Label, decimal?[] Values);
+public sealed record StudioResultRow(string Label, decimal?[] Values, string[]? Dimensions = null);
 public sealed record StudioResult(string[] Labels, string?[] Units, StudioResultRow[] Rows, int SourceRows, int MatchedRows, bool GroupsLimited);
 public static class StudioEngine
 {
@@ -27,6 +27,11 @@ public static class StudioEngine
         null=>"—", DateTimeOffset date=>date.ToOffset(CrOffset).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture),
         bool b=>b?"true":"false", IFormattable f=>f.ToString(null,CultureInfo.InvariantCulture),_=>value.ToString()??"—"
     };
+    private static string Week(DateTimeOffset date)
+    {
+        var day=date.ToOffset(CrOffset).Date;
+        return day.AddDays(-(((int)day.DayOfWeek+6)%7)).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
+    }
     public static StudioResult Execute(StudioQuery q,StudioDataset dataset,StudioField[] fields,IReadOnlyList<JsonElement> source,CancellationToken ct)
     {
         if(!StudioCatalog.ValidShape(q)||source.Count>MaxRows)throw new FormulaException("studio.query.invalid");
@@ -47,6 +52,12 @@ public static class StudioEngine
             var local=baseDate?.ToOffset(CrOffset).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
             if(allowed.ContainsKey("day"))row["day"]=local;
             if(allowed.ContainsKey("month"))row["month"]=local?[..7];
+            if(allowed.ContainsKey("year"))row["year"]=local?[..4];
+            if(allowed.ContainsKey("quarter"))row["quarter"]=baseDate is { } dt?dt.ToOffset(CrOffset).Year+"-Q"+((dt.ToOffset(CrOffset).Month-1)/3+1):null;
+            if(allowed.ContainsKey("week"))row["week"]=baseDate is { } wd?Week(wd):null;
+            if(allowed.ContainsKey("activity_hours")&&row.GetValueOrDefault("scheduledStartAt") is DateTimeOffset activityStart&&
+                row.GetValueOrDefault("scheduledEndAt") is DateTimeOffset activityEnd&&activityEnd>=activityStart)
+                row["activity_hours"]=(decimal)(activityEnd-activityStart).TotalHours;
             if(allowed.ContainsKey("response_hours")&&row.GetValueOrDefault("requestedAtUtc") is DateTimeOffset start&&
                 row.GetValueOrDefault("completedAtUtc") is DateTimeOffset finish&&finish>=start&&Equals(row.GetValueOrDefault("status"),"Completed"))
             {
@@ -63,7 +74,7 @@ public static class StudioEngine
         }
         if(q.Dimensions.Length==0&&groups.Count==0)groups["[]"]=[];
         var result=groups.Select(g=>new StudioResultRow(string.Join(" / ",JsonSerializer.Deserialize<string[]>(g.Key)!),
-            formulas.Select(f=>(decimal?)f.EvaluateAggregate(g.Value,ct)).ToArray())).ToArray();
+            formulas.Select(f=>(decimal?)f.EvaluateAggregate(g.Value,ct)).ToArray(),JsonSerializer.Deserialize<string[]>(g.Key))).ToArray();
         result=q.Sort switch
         {
             "asc"=>result.OrderBy(x=>x.Values[0] is null).ThenBy(x=>x.Values[0]).ThenBy(x=>x.Label,StringComparer.Ordinal).ToArray(),

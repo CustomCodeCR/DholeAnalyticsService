@@ -1,3 +1,7 @@
+## [0.11.0] - 2026-12-01
+
+- Add owner-authorized many-to-one cross-domain datasets for Operations, CRM and Pricing, CRM activities, conditional SUM_IF, richer date dimensions and structured group keys. Expand query configuration limits and visual contract. No monetary duplication across case grain. Candidate pending CI and staging.
+
 ## [0.10.0] - 2026-12-01
 
 - Add source-owner authorized dataset Studio, field metadata, multiple aggregate formulas, dimensions and filters. Fixed allowlisted source adapters, original bearer authorization, bounded complete pagination, currency-specific financial datasets, private saved query definitions. Candidate only; no cross-domain joins or historical projection publication.

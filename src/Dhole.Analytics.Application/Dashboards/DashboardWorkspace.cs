@@ -63,10 +63,10 @@ public static class WorkspacePolicy
                 if (w.Metric == "studio")
                 {
                     if (!StudioCatalog.ValidShape(w.Query) || w.Query!.From is not null || w.Query.To is not null ||
-                        w.Kind is not ("kpi" or "bar" or "table" or "line" or "doughnut") ||
+                        w.Kind is not ("kpi" or "bar" or "table" or "line" or "doughnut" or "horizontal" or "area" or "stacked" or "pivot") ||
                         w.Size is not ("compact" or "small" or "medium" or "wide") || (w.Title?.Length ?? 0) > 120 ||
                         (w.Kind == "kpi") != (w.Query.Dimensions.Length == 0) ||
-                        w.Kind == "doughnut" && w.Query.Measures.Length != 1 || w.Group != "none" ||
+                        w.Kind == "doughnut" && w.Query.Measures.Length != 1 || w.Kind == "pivot" && w.Query.Dimensions.Length < 2 || w.Group != "none" ||
                         w.FilterGroup is not null || w.FilterValue is not null || w.Sort is not null || w.Limit is not null) return false;
                     continue;
                 }

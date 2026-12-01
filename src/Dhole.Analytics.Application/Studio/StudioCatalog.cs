@@ -5,7 +5,8 @@ namespace Dhole.Analytics.Application.Studio;
 
 public sealed record StudioField(string Key, string Label, string LabelEn, string Type, string? Unit = null, string? Scope = null);
 public sealed record StudioDataset(string Key, string Label, string LabelEn, string Path, string Shape, string Identity,
-    string DateField, string[] Scopes, StudioField[] Fields, string? Currency = null, string? CurrencyField = null, bool AcceptedOnly = false);
+    string DateField, string[] Scopes, StudioField[] Fields, string? Currency = null, string? CurrencyField = null, bool AcceptedOnly = false, string? BaseDataset = null, StudioRelationship[]? Relationships = null);
+public sealed record StudioRelationship(string Dataset, string ForeignKey, string Prefix, string[] Fields);
 public sealed record StudioMeasure(string Label, string Expression);
 public sealed record StudioFilter(string Field, string Value);
 public sealed record StudioQuery(string Dataset, string[] Dimensions, StudioMeasure[] Measures, StudioFilter[]? Filters = null,
@@ -16,31 +17,31 @@ public static class StudioCatalog
     private static StudioField N(string key, string es, string en, string? unit = null, string? scope = null) => new(key, es, en, "number", unit, scope);
     private static StudioField D(string key, string es, string en) => new(key, es, en, "date");
     private static StudioField B(string key, string es, string en) => new(key, es, en, "boolean");
-    private static StudioField[] Dates(string date) => [D(date,"Fecha base","Base date"), T("month","Mes","Month"), T("day","Día","Day")];
+    private static StudioField[] Dates(string date) => [D(date,"Fecha base","Base date"), T("month","Mes","Month"), T("day","Día","Day"), T("year","Año","Year"), T("quarter","Trimestre","Quarter"), T("week","Semana","Week")];
     private static readonly StudioField[] Quotes = [
-        T("id","Identificador de cotización","Quote identifier"), T("quoNumber","QUO","Quote"), T("idtraNumber","IDTRA","Case reference"),
+        T("id","Identificador de cotización","Quote identifier"), T("rateCode","Código de tarifa","Rate code"), T("quoNumber","QUO","Quote"), T("idtraNumber","IDTRA","Case reference"),
         T("clientName","Cliente","Client"), T("executiveName","Vendedor","Seller"), T("shipmentMode","Modalidad","Mode"),
         T("polName","Origen","Origin"),T("poeName","Puerto de entrada","Port of entry"),T("podName","Destino","Destination"),
         T("containerTypeName","Equipo","Equipment"),N("containerQuantity","Cantidad de equipos","Equipment quantity"),
         T("status","Estado","Status"),T("currencyValue","Moneda","Currency"),
-        D("createdAtUtc","Creación","Created"), D("acceptedAtUtc","Aceptación","Accepted"),D("validTo","Vencimiento","Expiration")];
+        D("createdAtUtc","Creación","Created"), D("acceptedAtUtc","Aceptación","Accepted"),D("validTo","Vencimiento","Expiration"),D("validFrom","Inicio vigencia","Valid from"),D("closedAtUtc","Cierre","Closed"),T("closedReason","Motivo cierre","Closure reason")];
     private static readonly string[] PricingScopes = ["pricing.rate-request.view-all"];
     private static StudioDataset Sales(string currency) => new("pricing.sales."+currency.ToLowerInvariant(),"Ventas aceptadas "+currency,"Accepted sales "+currency,
         "/api/pricing/rates/commercial-report","array","id","acceptedAtUtc",PricingScopes,
-        [..Quotes, T("month","Mes","Month"),T("day","Día","Day"),
+        [..Quotes, T("month","Mes","Month"),T("day","Día","Day"),T("year","Año","Year"),T("quarter","Trimestre","Quarter"),T("week","Semana","Week"),
         N("totalSaleAmount","Venta","Sale",currency),N("totalCostAmount","Costo","Cost",currency,"pricing.cost.view"),
         N("totalUtilityAmount","Utilidad","Profit",currency,"pricing.cost.view")],currency,"currencyValue",true);
     private static StudioDataset Opportunities(string? currency = null) => new(currency is null?"crm.opportunities":"crm.opportunities."+currency.ToLowerInvariant(),
         currency is null?"Oportunidades":"Oportunidades "+currency,currency is null?"Opportunities":"Opportunities "+currency,
         "/api/crm/opportunities","paged","id","createdAt",["crm.opportunity.read","crm.opportunity.read-all"],
-        [T("id","Identificador","Identifier"),T("title","Oportunidad","Opportunity"),T("status","Estado","Status"),T("currencyCode","Moneda","Currency"),
+        [T("id","Identificador","Identifier"),T("accountId","Cuenta ID","Account ID"),T("title","Oportunidad","Opportunity"),T("status","Estado","Status"),T("currencyCode","Moneda","Currency"),
          N("probabilityPct","Probabilidad","Probability"),..Dates("createdAt"),D("actualCloseAt","Cierre","Closed"),
          ..(currency is null?Array.Empty<StudioField>():new[]{N("amountEstimated","Monto estimado","Estimated amount",currency)})],currency,"currencyCode");
     private static StudioDataset Srm(string resource,string es,string en,string scope) => new("srm."+resource,es,en,"/api/config/srm/"+resource,"array","id","createdAt",[scope],
         [T("id","Identificador","Identifier"),T("name","Nombre","Name"),T("code","Código","Code"),B("isActive","Activo","Active"),..Dates("createdAt"),D("updatedAt","Actualización","Updated")]);
-    public static readonly StudioDataset[] All = [
+    private static readonly StudioDataset[] Base = [
         new("pricing.quotes","Cotizaciones comerciales","Commercial quotations","/api/pricing/rates/commercial-report","array","id","createdAtUtc",PricingScopes,
-            [..Quotes,T("month","Mes","Month"),T("day","Día","Day")]),
+            [..Quotes,T("month","Mes","Month"),T("day","Día","Day"),T("year","Año","Year"),T("quarter","Trimestre","Quarter"),T("week","Semana","Week")]),
         Sales("USD"),Sales("CRC"),Sales("EUR"),
         new("pricing.requests","Solicitudes y SLA","Requests and SLA","/api/pricing/rate-requests/operational-report","requests","id","requestedAtUtc",PricingScopes,
             [T("id","Identificador","Identifier"),T("quoNumber","QUO","Quote"),T("status","Estado","Status"),T("priority","Prioridad","Priority"),
@@ -51,7 +52,7 @@ public static class StudioCatalog
             [T("rateId","Identificador","Identifier"),T("quoNumber","QUO","Quote"),T("clientName","Cliente","Client"),T("sellerName","Vendedor","Seller"),T("shipmentMode","Modalidad","Mode"),
              T("status","Estado","Status"),T("pendingStage","Etapa","Stage"),..Dates("createdAtUtc"),D("validToUtc","Vencimiento","Expiration")]),
         new("operations.cases","Trámites","Operations cases","/api/operations/cases","paged","id","createdAtUtc",["operations.case.read"],
-            [T("id","Identificador","Identifier"),T("idtra","IDTRA","IDTRA"),T("quoteNumber","QUO","Quote"),T("modalityCode","Modalidad","Mode"),T("apertureType","Tipo de apertura","Opening type"),
+            [T("id","Identificador","Identifier"),T("accountId","Cuenta ID","Account ID"),T("sourceQuoteId","Cotización ID","Quote ID"),T("idtra","IDTRA","IDTRA"),T("quoteNumber","QUO","Quote"),T("modalityCode","Modalidad","Mode"),T("apertureType","Tipo de apertura","Opening type"),
              T("originCountryCode","País origen","Origin country"),T("destinationCountryCode","País destino","Destination country"),T("departmentCode","Departamento","Department"),
              T("departmentStatus","Estado departamento","Department status"),T("originStatusCode","Estado origen","Origin status"),T("teamName","Equipo","Team"),T("status","Estado","Status"),N("priority","Prioridad","Priority"),..Dates("createdAtUtc"),D("updatedAtUtc","Actualización","Updated")]),
         new("crm.accounts","Cuentas CRM","CRM accounts","/api/crm/accounts","paged","id","createdAt",["crm.account.read","crm.account.read-all"],
@@ -59,15 +60,37 @@ public static class StudioCatalog
              T("categoryCode","Categoría","Category"),T("relationshipTypeCode","Relación","Relationship"),T("sourceCode","Fuente","Source"),..Dates("createdAt"),D("updatedAt","Actualización","Updated")]),
         new("crm.leads","Prospectos","Leads","/api/crm/leads","paged","id","createdAt",["crm.lead.read","crm.lead.read-all"],
             [T("id","Identificador","Identifier"),T("qualificationStatus","Calificación","Qualification"),T("sourceCode","Fuente","Source"),T("relationshipTypeCode","Relación","Relationship"),..Dates("createdAt"),D("updatedAt","Actualización","Updated")]),
+        new("crm.activities","Actividades y visitas CRM","CRM activities and visits","/api/crm/activities","paged","id","createdAt",["crm.activity.read","crm.activity.read-all"],
+            [T("id","Identificador","Identifier"),T("accountId","Cuenta ID","Account ID"),T("type","Tipo de actividad","Activity type"),T("status","Estado","Status"),
+             T("outcome","Resultado","Outcome"),..Dates("createdAt"),D("scheduledStartAt","Inicio programado","Scheduled start"),D("scheduledEndAt","Fin programado","Scheduled end"),D("occurredAt","Realizada","Occurred"),N("activity_hours","Duración programada","Scheduled duration","h")]),
         Opportunities(),Opportunities("USD"),Opportunities("CRC"),Opportunities("EUR"),
         Srm("suppliers","Proveedores","Suppliers","srm.supplier.read"),
         Srm("evaluations","Evaluaciones","Evaluations","srm.performance.read"),
         Srm("contracts","Contratos","Contracts","srm.contract.read")
     ];
+    private static StudioDataset Related(string key,string es,string en,string baseKey,params StudioRelationship[] relations)
+    {
+        var source=Base.Single(d=>d.Key==baseKey);
+        var fields=source.Fields.Concat(relations.SelectMany(relation=>Base.Single(d=>d.Key==relation.Dataset).Fields
+            .Where(f=>relation.Fields.Contains(f.Key,StringComparer.Ordinal))
+            .Select(f=>f with {Key=relation.Prefix+"_"+f.Key,Label=relation.Prefix+" · "+f.Label,LabelEn=relation.Prefix+" · "+f.LabelEn}))).ToArray();
+        return source with {Key=key,Label=es,LabelEn=en,Fields=fields,BaseDataset=baseKey,Relationships=relations};
+    }
+    private static StudioRelationship AccountRelation()=>new("crm.accounts","accountId","CRM",["displayName","customerTypeCode","categoryType","categoryCode","relationshipTypeCode","sourceCode"]);
+    public static readonly StudioDataset[] All = [..Base,
+        Related("operations.cases.crm","Trámites + clientes CRM","Cases + CRM clients","operations.cases",AccountRelation()),
+        Related("operations.cases.pricing","Trámites + cotizaciones","Cases + quotations","operations.cases",
+            new StudioRelationship("pricing.quotes","sourceQuoteId","Pricing",["quoNumber","clientName","executiveName","shipmentMode","polName","poeName","podName","containerTypeName","status"])),
+        Related("operations.cases.commercial","Trámites + CRM + Pricing","Cases + CRM + Pricing","operations.cases",AccountRelation(),
+            new StudioRelationship("pricing.quotes","sourceQuoteId","Pricing",["quoNumber","clientName","executiveName","shipmentMode","polName","poeName","podName","containerTypeName","status"])),
+        Related("crm.activities.accounts","Actividades + clientes","Activities + accounts","crm.activities",AccountRelation()),
+        ..new[]{"usd","crc","eur"}.Select(currency=>Related("crm.opportunities."+currency+".accounts","Oportunidades "+currency.ToUpperInvariant()+" + clientes","Opportunities "+currency.ToUpperInvariant()+" + accounts","crm.opportunities."+currency,AccountRelation()))
+    ];
     public static StudioDataset? Find(string? key) => All.FirstOrDefault(x=>x.Key==key);
     public static bool CanRead(ClaimsPrincipal user, StudioDataset d) =>
         AnalyticsAuthorization.HasScope(user,"analytics.datasource.query") &&
-        (d.Key.StartsWith("crm.",StringComparison.Ordinal)?d.Scopes.Any(s=>AnalyticsAuthorization.HasScope(user,s)):d.Scopes.All(s=>AnalyticsAuthorization.HasScope(user,s)));
+        (d.Key.StartsWith("crm.",StringComparison.Ordinal)?d.Scopes.Any(s=>AnalyticsAuthorization.HasScope(user,s)):d.Scopes.All(s=>AnalyticsAuthorization.HasScope(user,s))) &&
+        (d.Relationships??[]).All(r=>Find(r.Dataset) is { } target&&CanRead(user,target));
     public static StudioField[] Fields(ClaimsPrincipal user, StudioDataset d) => CanRead(user,d)
         ? d.Fields.Where(f=>f.Scope is null||AnalyticsAuthorization.HasScope(user,f.Scope)).ToArray():[];
     public static FormulaType FormulaTypeFor(StudioField field) => field.Type switch
@@ -80,7 +103,7 @@ public static class StudioCatalog
     public static bool ValidShape(StudioQuery? q)
     {
         if(q is null||Find(q.Dataset) is not { } d||q.Dimensions is null||q.Measures is null||
-            q.Dimensions.Length>3||q.Measures.Length is <1 or >6||q.Limit is <1 or >500||
+            q.Dimensions.Length>6||q.Measures.Length is <1 or >12||q.Limit is <1 or >500||
             q.Sort is not (null or "label" or "asc" or "desc")||!ValidDate(q.From)||!ValidDate(q.To)||
             q.From is not null&&q.To is not null&&string.CompareOrdinal(q.From,q.To)>0) return false;
         if(q.Dimensions.Distinct(StringComparer.Ordinal).Count()!=q.Dimensions.Length||

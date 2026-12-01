@@ -41,6 +41,33 @@ internal static class StudioEndpoints
             deadline.CancelAfter(TimeSpan.FromSeconds(20));
             var token=deadline.Token;
             var client=factory.CreateClient("analytics-owner");
+            var source=dataset.BaseDataset is null?dataset:StudioCatalog.Find(dataset.BaseDataset)!;
+            IReadOnlyList<JsonElement> rows=await LoadRows(source,StudioCatalog.Fields(h.User,source),client,gateway,authorization,token);
+            foreach(var relation in dataset.Relationships??[])
+            {
+                var target=StudioCatalog.Find(relation.Dataset)!;
+                var targetFields=StudioCatalog.Fields(h.User,target);
+                if(!targetFields.Any(f=>f.Key==target.Identity)||relation.Fields.Any(k=>!targetFields.Any(f=>f.Key==k)))return Results.Forbid();
+                var right=await LoadRows(target,targetFields,client,gateway,authorization,token);
+                rows=StudioJoin.Apply(rows,right,relation,target.Identity,token);
+            }
+            return Results.Ok(StudioEngine.Execute(q,dataset,fields,rows,token));
+        }
+        catch(SourceException ex){return ex.Status==403?Results.Forbid():Results.Json(new {code=ex.Code},statusCode:ex.Status);}
+        catch(FormulaException ex){return Results.BadRequest(new {code=ex.Code});}
+        catch(OverflowException){return Results.BadRequest(new {code="studio.numeric.overflow"});}
+        catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.Json(new {code="studio.source.timeout"},statusCode:503);}
+        catch(HttpRequestException){return Results.Json(new {code="studio.source.unavailable"},statusCode:503);}
+        catch(JsonException){return Results.Json(new {code="studio.source.contract"},statusCode:503);}
+    }
+    private sealed class SourceException(int status,string code):Exception(code)
+    {
+        public int Status {get;}=status;
+        public string Code {get;}=code;
+    }
+    private static async Task<IReadOnlyList<JsonElement>> LoadRows(StudioDataset dataset,StudioField[] fields,HttpClient client,Uri gateway,
+        AuthenticationHeaderValue authorization,CancellationToken token)
+    {
             var rows=new List<JsonElement>();var seen=new HashSet<string>(StringComparer.Ordinal);int? total=null;
             for(var page=1;page<=StudioEngine.MaxRows;page++)
             {
@@ -49,47 +76,42 @@ internal static class StudioEndpoints
                 request.Headers.Authorization=authorization;
                 request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
                 using var response=await client.SendAsync(request,token);
-                if(response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized)return Results.Forbid();
-                if(!response.IsSuccessStatusCode)return Results.Json(new {code="studio.source.unavailable"},statusCode:503);
+                if(response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized)throw new SourceException(403,"studio.source.forbidden");
+                if(!response.IsSuccessStatusCode)throw new SourceException(503,"studio.source.unavailable");
                 using var json=JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(token));
                 var root=Unwrap(json.RootElement);
                 if(dataset.Shape=="paged")
                 {
                     if(root.ValueKind!=JsonValueKind.Object||!root.TryGetProperty("total",out var t)||!t.TryGetInt32(out var count)||count<0||
-                        !root.TryGetProperty("items",out var items)||items.ValueKind!=JsonValueKind.Array)return Results.Json(new {code="studio.source.contract"},statusCode:503);
-                    if(count>StudioEngine.MaxRows)return Results.BadRequest(new {code="studio.source.row-limit"});
-                    if(total is not null&&total!=count)return Results.Conflict(new {code="studio.source.changed"});
+                        !root.TryGetProperty("items",out var items)||items.ValueKind!=JsonValueKind.Array)throw new SourceException(503,"studio.source.contract");
+                    if(count>StudioEngine.MaxRows)throw new SourceException(400,"studio.source.row-limit");
+                    if(total is not null&&total!=count)throw new SourceException(409,"studio.source.changed");
                     total=count;root=items;
                 }
                 else if(dataset.Shape!="array")
                 {
-                    if(root.ValueKind!=JsonValueKind.Object||!root.TryGetProperty(dataset.Shape,out var list))return Results.Json(new {code="studio.source.contract"},statusCode:503);
+                    if(root.ValueKind!=JsonValueKind.Object||!root.TryGetProperty(dataset.Shape,out var list))throw new SourceException(503,"studio.source.contract");
                     root=list;
                 }
                 else if(root.ValueKind==JsonValueKind.Object&&root.TryGetProperty("items",out var list))root=list;
-                if(root.ValueKind!=JsonValueKind.Array)return Results.Json(new {code="studio.source.contract"},statusCode:503);
+                if(root.ValueKind!=JsonValueKind.Array)throw new SourceException(503,"studio.source.contract");
                 var before=rows.Count;
                 foreach(var row in root.EnumerateArray())
                 {
                     if(row.ValueKind!=JsonValueKind.Object||!row.TryGetProperty(dataset.Identity,out var id)||id.ValueKind!=JsonValueKind.String||
-                        string.IsNullOrWhiteSpace(id.GetString())||!seen.Add(id.GetString()!))return Results.Conflict(new {code="studio.source.changed"});
-                    if(rows.Count>=StudioEngine.MaxRows)return Results.BadRequest(new {code="studio.source.row-limit"});
+                        string.IsNullOrWhiteSpace(id.GetString())||!seen.Add(id.GetString()!))throw new SourceException(409,"studio.source.changed");
+                    if(rows.Count>=StudioEngine.MaxRows)throw new SourceException(400,"studio.source.row-limit");
                     // Only selected authorized fields enter the calculation or survive the source response.
                     var safe=new Dictionary<string,JsonElement>(StringComparer.Ordinal);
                     foreach(var field in fields)if(row.TryGetProperty(field.Key,out var value))safe[field.Key]=value;
                     rows.Add(JsonSerializer.SerializeToElement(safe));
                 }
                 if(total is null||rows.Count==total)break;
-                if(rows.Count==before||rows.Count>total)return Results.Conflict(new {code="studio.source.changed"});
+                if(rows.Count==before||rows.Count>total)throw new SourceException(409,"studio.source.changed");
             }
-            if(total is not null&&rows.Count!=total)return Results.Conflict(new {code="studio.source.changed"});
-            return Results.Ok(StudioEngine.Execute(q,dataset,fields,rows,token));
-        }
-        catch(FormulaException ex){return Results.BadRequest(new {code=ex.Code});}
-        catch(OverflowException){return Results.BadRequest(new {code="studio.numeric.overflow"});}
-        catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.Json(new {code="studio.source.timeout"},statusCode:503);}
-        catch(HttpRequestException){return Results.Json(new {code="studio.source.unavailable"},statusCode:503);}
-        catch(JsonException){return Results.Json(new {code="studio.source.contract"},statusCode:503);}
+            if(total is not null&&rows.Count!=total)throw new SourceException(409,"studio.source.changed");
+
+        return rows;
     }
     private static JsonElement Unwrap(JsonElement root)
     {
