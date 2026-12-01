@@ -4,7 +4,7 @@ using Dhole.Analytics.Application.Formulas;
 namespace Dhole.Analytics.Application.Studio;
 
 /// <summary>
-/// Incremental aggregation for authorized, single-source, paginated data. Aggregate leaves
+/// Incremental aggregation for authorized, single-source, paginated or explicitly complete data. Aggregate leaves
 /// retain sufficient statistics; scalar arithmetic is evaluated only after complete aggregation.
 /// Exact distinct counts are budgeted. Median/percentile and lazy outer branches remain on the legacy path.
 /// </summary>
@@ -101,10 +101,18 @@ public static class StudioGuidedAggregation
         catch(FormulaException){return null;}
     }
 
+    // CommercialRateReportEndpoints.ReadRowsAsync returns its complete authorized result,
+    // not a hidden page. Other unpaginated sources remain bounded until their owners
+    // certify an equivalent completeness contract. The HTTP response byte cap still applies.
+    private static bool CompleteSource(StudioDataset dataset)=>
+        dataset.Shape is "paged" or "pagedNumber"||
+        dataset.Shape=="array"&&dataset.Path=="/api/pricing/rates/commercial-report"&&
+        (dataset.Key=="pricing.quotes"||dataset.Key.StartsWith("pricing.sales.",StringComparison.Ordinal));
+
     private static MeasurePlan[]? Plans(StudioQuery q,StudioDataset dataset,StudioField[] fields)
     {
         if(!StudioCatalog.ValidShape(q)||dataset.BaseDataset is not null||(dataset.Relationships?.Length??0)>0||
-            dataset.Shape is not ("paged" or "pagedNumber")||q.Dimensions.Any(k=>!fields.Any(f=>f.Key==k))||
+            !CompleteSource(dataset)||q.Dimensions.Any(k=>!fields.Any(f=>f.Key==k))||
             (q.Filters??[]).Any(filter=>!fields.Any(f=>f.Key==filter.Field)))return null;
         var registry=fields.ToDictionary(f=>f.Key,StudioCatalog.FormulaTypeFor,StringComparer.Ordinal);
         var plans=q.Measures.Select(m=>Plan(m,registry)).ToArray();

@@ -63,4 +63,23 @@ public sealed class StudioGuidedAggregationTests
         var actual=await StudioGuidedAggregation.ExecuteAsync(q,d,d.Fields,Rows(101),10000,default);
         Assert.AreEqual(JsonSerializer.Serialize(StudioEngine.Execute(q,d,d.Fields,small,default)),JsonSerializer.Serialize(actual));
     }
+
+    private static async IAsyncEnumerable<JsonElement> CommercialRows(int count)
+    {
+        await Task.Yield();
+        for(var i=0;i<count;i++)
+            yield return JsonSerializer.SerializeToElement(new {id=i.ToString(),status=i%4==0?"Sent":"AcceptedByClient",currencyValue=i%2==0?"CRC":"USD",totalSaleAmount=100m,totalCostAmount=75m,totalUtilityAmount=25m,acceptedAtUtc="2026-11-20T12:00:00Z"});
+    }
+    [TestMethod]
+    public async Task CompleteCommercialReportSupportsLargeWeightedMarginAndCurrencyIsolation()
+    {
+        var d=StudioCatalog.Find("pricing.sales.usd")!;
+        var q=new StudioQuery(d.Key,[],[new("Sale","SUM(totalSaleAmount)"),new("Profit","SUM(totalUtilityAmount)"),new("Margin","SAFE_DIVIDE(SUM(totalUtilityAmount),SUM(totalSaleAmount))*100")]);
+        var result=await StudioGuidedAggregation.ExecuteAsync(q,d,d.Fields,CommercialRows(12000),20000,default);
+        Assert.AreEqual(12000,result.SourceRows);
+        Assert.AreEqual(6000,result.MatchedRows);
+        CollectionAssert.AreEqual(new decimal?[]{600000m,150000m,25m},result.Rows[0].Values);
+        var unrelated=StudioCatalog.Find("operations.teams")!;
+        Assert.IsFalse(StudioGuidedAggregation.Supports(new(unrelated.Key,[],[new("Count","COUNT()")]),unrelated,unrelated.Fields));
+    }
 }
