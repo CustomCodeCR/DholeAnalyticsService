@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.3.0] - 2026-11-30 (incomplete candidate)
+- Persist immutable catalog draft revisions with optimistic concurrency, CQRS metadata and admin routes, permission-filtered discovery, and transactional minimal Outbox invalidation. Add actual API/DB restart, denial and conflict tests. Publication and business-data projections remain disabled pending source evidence.
+
 ## [0.2.0] - 2026-11-30 (incomplete candidate)
 - Start phase 01 source inventory and versioned semantic domain definitions, schema validation and fail-closed metadata field/metric visibility. No persistence/API publication or business data enabled. CI and foundation staging pending; do not release independently.
 

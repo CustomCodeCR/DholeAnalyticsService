@@ -33,8 +33,11 @@ def token(scope):
     signing = header + "." + claims
     return signing + "." + enc(hmac.new(secret.encode(),signing.encode(),hashlib.sha256).digest())
 
-def request(path, bearer=None):
-    req = Request(base + path, headers={"Authorization": "Bearer " + bearer} if bearer else {})
+def request(path, bearer=None, payload=None):
+    headers = {"Authorization": "Bearer " + bearer} if bearer else {}
+    if payload is not None:
+        headers["Content-Type"] = "application/json"
+    req = Request(base + path, headers=headers, data=json.dumps(payload).encode() if payload is not None else None)
     try:
         with urlopen(req, timeout=4) as response:
             return response.status, response.read()
@@ -76,6 +79,34 @@ for attempt in range(2):
         code, body = request(path, token("analytics.dashboard.view"))
         assert code == 200 and json.loads(body)["datasetsEnabled"] is False
         print(f"PASS startup {attempt+1}: migrations, readiness, scopes 401/403/200")
+        # Real CQRS + persisted catalog migration. Untrusted callers cannot self-publish.
+        draft_path = "/api/analytics/catalog/drafts"
+        query_token = token("analytics.datasource.query pricing.rate.view")
+        admin_token = token("analytics.datasource.manage")
+        assert request("/api/analytics/datasets")[0] == 401
+        assert request("/api/analytics/datasets", token("analytics.dashboard.view"))[0] == 403
+        assert request(draft_path, query_token)[0] == 403
+        source = {"key":"pricing","ownerService":"DholePricingService","contractReference":"RateDto",
+                  "contractVersion":"1.35.17","requiredScopes":["pricing.rate.view"],
+                  "rowAccessPolicyKey":"pricing.effective-record-access","availability":0}
+        field = {"key":"id","nameEs":"Cotización","nameEn":"Quote","description":"Stable identifier",
+                 "dataType":1,"role":0,"nullable":False,"sensitivity":0,"requiredScopes":["pricing.rate.view"]}
+        dataset = {"sourceKey":"pricing","key":"quotes","schemaVersion":1,"nameEs":"Cotizaciones",
+                   "nameEn":"Quotes","description":"Draft only","grain":"One quote option","state":0,
+                   "requiredScopes":["pricing.rate.view"],"fields":[field],"availability":0}
+        draft = {"expectedRevision":0,"document":{"sources":[source],"datasets":[dataset],"relationships":[],"metrics":[]}}
+        if attempt == 0:
+            assert request(draft_path, query_token, draft)[0] == 403
+            source["availability"] = 2
+            assert request(draft_path, admin_token, draft)[0] == 400
+            source["availability"] = 0
+            assert request(draft_path, admin_token, draft)[0] == 201
+            assert request(draft_path, admin_token, draft)[0] == 409
+        code, body = request(draft_path + "/1", admin_token)
+        assert code == 200 and json.loads(body)["revision"] == 1
+        code, body = request("/api/analytics/datasets", query_token)
+        assert code == 200 and json.loads(body) == []
+        print(f"PASS catalog restart {attempt+1}: protected drafts, persistence, conflict, unpublished data hidden")
         if attempt == 1:
             worker = subprocess.Popen(["dotnet","Dhole.Analytics.Workers.dll"], env=env,
                 cwd="src/Dhole.Analytics.Workers/bin/Release/net10.0")

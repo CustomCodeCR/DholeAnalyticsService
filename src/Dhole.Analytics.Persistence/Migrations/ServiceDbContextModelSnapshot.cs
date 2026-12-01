@@ -23,6 +23,31 @@ namespace Dhole.Analytics.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Dhole.Analytics.Persistence.Catalog.CatalogRevisionRow", b =>
+                {
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("revision");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(36)
+                        .HasColumnType("character varying(36)")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("DocumentJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("document_json");
+
+                    b.HasKey("Revision").HasName("p_k_catalog_revisions");
+                    b.ToTable("catalog_revisions", "analytics");
+                });
+
             modelBuilder.Entity("CustomCodeFramework.Messaging.Inbox.InboxMessage", b =>
                 {
                     b.Property<Guid>("Id")
