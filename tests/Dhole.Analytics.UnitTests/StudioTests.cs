@@ -39,4 +39,23 @@ public class StudioTests
         Assert.IsFalse(StudioCatalog.ValidShape(new("http://example.com",[],[new("Count","COUNT()")])));
         Assert.IsFalse(StudioCatalog.ValidShape(new("operations.cases",["status","teamName","id","idtra","month","day","year"],[new("Count","COUNT()")])));
     }
+
+    [TestMethod]
+    public void TypedFiltersAreExactAndLegacyEqualityRemainsCompatible()
+    {
+        var d=StudioCatalog.Find("pricing.sales.usd")!;
+        var rows=new[]{
+            """{"id":"1","status":"AcceptedByClient","currencyValue":"USD","clientName":"Acme","totalSaleAmount":100,"acceptedAtUtc":"2026-11-10T12:00:00Z"}""",
+            """{"id":"2","status":"AcceptedByClient","currencyValue":"USD","clientName":"ACME West","totalSaleAmount":250,"acceptedAtUtc":"2026-11-20T12:00:00Z"}""",
+            """{"id":"3","status":"AcceptedByClient","currencyValue":"USD","totalSaleAmount":500}"""
+        }.Select(x=>JsonSerializer.Deserialize<JsonElement>(x)).ToArray();
+        var q=new StudioQuery(d.Key,[],[new("Count","COUNT()")],Filters:[new("clientName","acme","contains"),new("totalSaleAmount","150","gte"),new("acceptedAtUtc","2026-11-15","gte")]);
+        Assert.AreEqual(1,StudioEngine.Execute(q,d,d.Fields,rows,default).MatchedRows);
+        Assert.AreEqual(1,StudioEngine.Execute(q with {Filters=[new("clientName","Acme")]},d,d.Fields,rows,default).MatchedRows);
+        Assert.AreEqual(1,StudioEngine.Execute(q with {Filters=[new("clientName","","isNull")]},d,d.Fields,rows,default).MatchedRows);
+        Assert.IsFalse(StudioCatalog.ValidShape(q with {Filters=[new("clientName","10","gt")]}));
+        Assert.IsFalse(StudioCatalog.ValidShape(q with {Filters=[new("totalSaleAmount","NaN","gte")]}));
+        Assert.IsFalse(StudioCatalog.ValidShape(q with {Filters=[new("totalSaleAmount","1","unknown")]}));
+        Assert.ThrowsExactly<FormulaException>(()=>StudioEngine.Execute(q with {Filters=[new("totalCostAmount","0","gt")]},d,d.Fields.Where(x=>x.Key!="totalCostAmount").ToArray(),rows,default));
+    }
 }

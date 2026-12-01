@@ -8,7 +8,7 @@ public sealed record StudioDataset(string Key, string Label, string LabelEn, str
     string DateField, string[] Scopes, StudioField[] Fields, string? Currency = null, string? CurrencyField = null, bool AcceptedOnly = false, string? BaseDataset = null, StudioRelationship[]? Relationships = null, string? FixedQuery = null, string? DateQuery = null);
 public sealed record StudioRelationship(string Dataset, string ForeignKey, string Prefix, string[] Fields);
 public sealed record StudioMeasure(string Label, string Expression, string? Window = null, int? WindowSize = null);
-public sealed record StudioFilter(string Field, string Value);
+public sealed record StudioFilter(string Field, string Value, string? Op = null);
 public sealed record StudioQuery(string Dataset, string[] Dimensions, StudioMeasure[] Measures, StudioFilter[]? Filters = null,
     int Limit = 100, string? Sort = null, string? From = null, string? To = null, string[]? Relations = null);
 public static class StudioCatalog
@@ -190,7 +190,7 @@ public static class StudioCatalog
             (q.Dimensions.Length!=1||q.Dimensions[0] is not ("day" or "week" or "month")))return false;
         if(q.Measures.Any(m=>m.Window is "ytd" or "mtd" && (!IsAdditive(m.Expression)||q.Dimensions[0]=="week"||m.Window=="mtd"&&q.Dimensions[0]!="day")))return false;
         return q.Filters is null||q.Filters.Length<=10&&q.Filters.All(f=>f is not null&&
-            d.Fields.Any(x=>x.Key==f.Field)&&f.Value is not null&&f.Value.Length<=512);
+            d.Fields.FirstOrDefault(x=>x.Key==f.Field) is { } field&&StudioFilterRules.Valid(f,field));
     }
     private static bool IsAdditive(string expression)=>System.Text.RegularExpressions.Regex.IsMatch(expression,@"^(SUM\([A-Za-z_][A-Za-z_0-9]*\)|COUNT\(\)|COUNT\([A-Za-z_][A-Za-z_0-9]*\))$",System.Text.RegularExpressions.RegexOptions.CultureInvariant,TimeSpan.FromMilliseconds(100));
     private static bool ValidDate(string? value)=>value is null||DateOnly.TryParseExact(value,"yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out _);

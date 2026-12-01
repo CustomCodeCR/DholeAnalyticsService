@@ -74,7 +74,7 @@ public static class StudioEngine
                 row["processing_hours"]=(decimal)(pe-ps).TotalHours;
             if(dataset.DateField.Length>0&&(q.From is not null||q.To is not null)&&(local is null||
                 q.From is not null&&string.CompareOrdinal(local,q.From)<0||q.To is not null&&string.CompareOrdinal(local,q.To)>0))continue;
-            if((q.Filters??[]).Any(f=>!string.Equals(Label(row.GetValueOrDefault(f.Field)),f.Value,StringComparison.Ordinal)))continue;
+            if((q.Filters??[]).Any(f=>!StudioFilterRules.Matches(f,row.GetValueOrDefault(f.Field),Label(row.GetValueOrDefault(f.Field)))))continue;
             var labels=q.Dimensions.Select(k=>Label(row.GetValueOrDefault(k))).ToArray();
             var key=JsonSerializer.Serialize(labels);
             if(!groups.TryGetValue(key,out var list))groups[key]=list=[];

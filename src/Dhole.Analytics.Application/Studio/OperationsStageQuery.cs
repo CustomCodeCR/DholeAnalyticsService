@@ -10,7 +10,7 @@ public static class OperationsStageQuery
         "COUNT(duration_hours)","SUM(duration_hours)","AVG(duration_hours)","MIN(duration_hours)","MAX(duration_hours)"];
     public static bool Supports(StudioQuery q)=>q.Dataset=="operations.stages"&&StudioCatalog.ValidShape(q)&&
         (q.Relations?.Length??0)==0&&q.Dimensions.All(Dimensions.Contains)&&q.Measures.All(m=>Measures.Contains(m.Expression)&&m.Window is null&&m.WindowSize is null)&&
-        (q.Filters??[]).All(f=>Dimensions.Contains(f.Field));
+        (q.Filters??[]).All(f=>Dimensions.Contains(f.Field)&&f.Op is null or "eq");
     public static bool ValidResult(StudioQuery query,StudioResult result)=>result.Labels is not null&&result.Units is not null&&result.Rows is not null&&
         result.Labels.SequenceEqual(query.Measures.Select(m=>m.Label))&&result.Units.Length==query.Measures.Length&&
         result.Rows.Length<=query.Limit&&result.SourceRows>=0&&result.MatchedRows>=0&&result.MatchedRows<=result.SourceRows&&
