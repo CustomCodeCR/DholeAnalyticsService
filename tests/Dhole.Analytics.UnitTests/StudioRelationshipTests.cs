@@ -43,7 +43,6 @@ public class StudioRelationshipTests
     [TestMethod]
     public void OptionalRelationPreservesLeftGrainAndNeverInventsRestrictedFields()
     {
-        const string account="11111111-1111-1111-1111-111111111111";
         var left=new[]{Row("""{"accountId":"11111111-1111-1111-1111-111111111111","status":"Open"}"""),Row("""{"accountId":"22222222-2222-2222-2222-222222222222","status":"Open"}""")};
         var right=new[]{Row("""{"id":"11111111-1111-1111-1111-111111111111","displayName":"Allowed"}""")};
         var rel=new StudioRelationship("crm.accounts","accountId","CRM",["displayName"]);

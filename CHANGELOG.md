@@ -1,6 +1,6 @@
 ## [0.13.0] - 2026-12-01
 
-- Add incremental single-source guided COUNT/SUM/AVG/MIN/MAX aggregation over owner-authorized paginated data; configurable row budget (100,000 default, 1,000,000 hard ceiling), bounded groups and fail-closed source integrity. Add opt-in left many-to-one relations with unique unmatched source coverage and strict cardinality; legacy inner joins remain the default. Existing complex and joined queries remain bounded. CI and staging pending.
+- Add incremental single-source guided COUNT/SUM/AVG/MIN/MAX aggregation over owner-authorized paginated data; configurable row budget (100,000 default, 1,000,000 hard ceiling), bounded groups and fail-closed source integrity. Add opt-in left many-to-one relations with unique unmatched source coverage and strict cardinality; legacy inner joins remain the default. Existing complex and joined queries remain bounded. Push supported Operations duration comparisons and null filters to owner SQL. CI and staging pending.
 
 ## [0.12.0] - 2026-12-01
 
