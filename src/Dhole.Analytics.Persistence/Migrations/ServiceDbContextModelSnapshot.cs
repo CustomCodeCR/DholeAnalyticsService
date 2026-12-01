@@ -48,6 +48,16 @@ namespace Dhole.Analytics.Persistence.Migrations
                     b.ToTable("catalog_revisions", "analytics");
                 });
 
+            modelBuilder.Entity("Dhole.Analytics.Persistence.Dashboards.DashboardWorkspaceRow", b =>
+                {
+                    b.Property<Guid>("OwnerId").ValueGeneratedNever().HasColumnType("uuid").HasColumnName("owner_id");
+                    b.Property<long>("Revision").IsConcurrencyToken().HasColumnType("bigint").HasColumnName("revision");
+                    b.Property<string>("DocumentJson").IsRequired().HasColumnType("jsonb").HasColumnName("document_json");
+                    b.Property<DateTimeOffset>("UpdatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("updated_at_utc");
+                    b.HasKey("OwnerId").HasName("p_k_dashboard_workspaces");
+                    b.ToTable("dashboard_workspaces", "analytics");
+                });
+
             modelBuilder.Entity("Dhole.Analytics.Persistence.Ingestion.PricingSaleCurrentRow", b =>
                 {
                     b.Property<Guid>("CompanyId").HasColumnType("uuid").HasColumnName("company_id");

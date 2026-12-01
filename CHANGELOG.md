@@ -1,3 +1,7 @@
+## [0.8.0] - 2026-12-01
+
+- Add private, durable dashboard workspaces with typed layout validation, independent create/edit/delete scopes, optimistic revision checks and transactional Outbox invalidation. Persist configuration only, never source rows. Add real restart and isolation tests.
+
 ## [0.7.0] - 2026-12-01
 
 - Staging preview: authorized, read-only formula evaluation on explicit fixed synthetic rows. Live data queries, publication and business-event consumers remain disabled. Core catalog and ingestion/query/formula tests retained.
