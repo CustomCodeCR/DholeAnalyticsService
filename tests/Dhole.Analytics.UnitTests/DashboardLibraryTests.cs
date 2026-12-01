@@ -48,4 +48,15 @@ public sealed class DashboardLibraryTests
         Assert.IsNull(DashboardLibraryPolicy.Normalize(new(Guid.NewGuid(),"user","*")));
         Assert.AreEqual("PRICING",DashboardLibraryPolicy.Normalize(new(Guid.NewGuid(),"role","Pricing"))!.Audience);
     }
+
+    [TestMethod]
+    public void RadarAndPolarChartsFollowMeasureShape()
+    {
+        var query=new StudioQuery("pricing.quotes",["status"],[new("Count","COUNT()")]);
+        var widget=new DashboardWidget(Guid.NewGuid(),"studio","radar","none","wide",null,Query:query);
+        var layout=new DashboardLayout(Guid.NewGuid(),"Report",null,null,[widget]);
+        Assert.IsTrue(WorkspacePolicy.Valid(new([layout])));
+        Assert.IsTrue(WorkspacePolicy.Valid(new([layout with {Widgets=[widget with {Kind="polarArea"}]}])));
+        Assert.IsFalse(WorkspacePolicy.Valid(new([layout with {Widgets=[widget with {Kind="polarArea",Query=query with {Measures=[new("A","COUNT()"),new("B","COUNT()")]}}]}])));
+    }
 }

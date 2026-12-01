@@ -63,7 +63,7 @@ public static class WorkspacePolicy
                 if (w.Metric == "studio")
                 {
                     if (!StudioCatalog.ValidShape(w.Query) || w.Query!.From is not null || w.Query.To is not null ||
-                        w.Kind is not ("kpi" or "bar" or "table" or "line" or "doughnut" or "horizontal" or "area" or "stacked" or "pivot" or "combo" or "scatter" or "funnel" or "heatmap" or "gauge" or "waterfall" or "treemap") ||
+                        w.Kind is not ("kpi" or "bar" or "table" or "line" or "doughnut" or "horizontal" or "area" or "stacked" or "pivot" or "combo" or "scatter" or "funnel" or "heatmap" or "gauge" or "waterfall" or "treemap" or "radar" or "polarArea") ||
                         w.Size is not ("compact" or "small" or "medium" or "wide") || (w.Title?.Length ?? 0) > 120 ||
                         (w.Kind is "kpi" or "gauge") != (w.Query.Dimensions.Length == 0) ||
                         w.Kind is "gauge" or "funnel" or "waterfall" or "treemap" && w.Query.Measures.Length!=1 ||
@@ -72,7 +72,7 @@ public static class WorkspacePolicy
                         w.Goal is not null && (w.Kind is not ("kpi" or "gauge")||w.Query.Measures.Length!=1||w.GoalDirection is not ("gte" or "lte")) ||
                         w.Goal is null && w.GoalDirection is not null ||
                         w.Kind=="gauge"&&(w.Goal is null or <=0 || w.GoalDirection!="gte") ||
-                        w.Kind == "doughnut" && w.Query.Measures.Length != 1 || w.Kind == "pivot" && w.Query.Dimensions.Length < 2 || w.Group != "none" ||
+                        w.Kind is "doughnut" or "polarArea" && w.Query.Measures.Length != 1 || w.Kind == "pivot" && w.Query.Dimensions.Length < 2 || w.Group != "none" ||
                         w.FilterGroup is not null || w.FilterValue is not null || w.Sort is not null || w.Limit is not null) return false;
                     continue;
                 }

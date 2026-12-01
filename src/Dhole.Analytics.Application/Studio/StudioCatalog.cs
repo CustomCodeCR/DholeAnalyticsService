@@ -184,12 +184,13 @@ public static class StudioCatalog
         if(q.Dimensions.Distinct(StringComparer.Ordinal).Count()!=q.Dimensions.Length||
            q.Dimensions.Any(k=>!d.Fields.Any(f=>f.Key==k)))return false;
         if(q.Measures.Any(m=>m is null||string.IsNullOrWhiteSpace(m.Label)||m.Label.Length>120||
-            string.IsNullOrWhiteSpace(m.Expression)||m.Expression.Length>4096||m.Window is not (null or "rank" or "movingAverage" or "ytd" or "mtd" or "previous")||
+            string.IsNullOrWhiteSpace(m.Expression)||m.Expression.Length>4096||m.Window is not (null or "rank" or "denseRank" or "percentTotal" or "runningTotal" or "movingAverage" or "ytd" or "mtd" or "previous")||
             m.Window=="movingAverage" && m.WindowSize is not (>=2 and <=365)||m.Window!="movingAverage"&&m.WindowSize is not null))return false;
         if(q.Measures.Any(m=>m.Window is not null)&&q.Dimensions.Length==0)return false;
-        if(q.Measures.Any(m=>m.Window is "movingAverage" or "ytd" or "mtd" or "previous")&&
+        if(q.Measures.Any(m=>m.Window is "movingAverage" or "ytd" or "mtd" or "previous" or "runningTotal")&&
             (q.Dimensions.Length!=1||q.Dimensions[0] is not ("day" or "week" or "month")))return false;
         if(q.Measures.Any(m=>m.Window is "ytd" or "mtd" && (!IsAdditive(m.Expression)||q.Dimensions[0]=="week"||m.Window=="mtd"&&q.Dimensions[0]!="day")))return false;
+        if(q.Measures.Any(m=>m.Window is "runningTotal" or "percentTotal" && !IsAdditive(m.Expression)))return false;
         return q.Filters is null||q.Filters.Length<=10&&q.Filters.All(f=>f is not null&&
             d.Fields.FirstOrDefault(x=>x.Key==f.Field) is { } field&&StudioFilterRules.Valid(f,field));
     }

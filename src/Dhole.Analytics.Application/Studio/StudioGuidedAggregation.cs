@@ -166,7 +166,7 @@ public static class StudioGuidedAggregation
             "desc"=>result.OrderBy(x=>x.Values[0] is null).ThenByDescending(x=>x.Values[0]).ThenBy(x=>x.Label,StringComparer.Ordinal),
             _=>result.OrderBy(x=>x.Label,StringComparer.Ordinal)
         };
-        return new(q.Measures.Select(m=>m.Label).ToArray(),plans.Select((plan,i)=>q.Measures[i].Window=="rank"?null:plan.Result.ResultType.Unit).ToArray(),
+        return new(q.Measures.Select(m=>m.Label).ToArray(),plans.Select((plan,i)=>StudioWindows.ResultUnit(q.Measures[i].Window,plan.Result.ResultType.Unit)).ToArray(),
             ordered.Take(q.Limit).ToArray(),read,matched,result.Length>q.Limit);
     }
 }

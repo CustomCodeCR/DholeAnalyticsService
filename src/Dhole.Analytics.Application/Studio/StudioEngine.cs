@@ -96,6 +96,6 @@ public static class StudioEngine
             "desc"=>result.OrderBy(x=>x.Values[0] is null).ThenByDescending(x=>x.Values[0]).ThenBy(x=>x.Label,StringComparer.Ordinal).ToArray(),
             _=>result.OrderBy(x=>x.Label,StringComparer.Ordinal).ToArray()
         };
-        return new(q.Measures.Select(m=>m.Label).ToArray(),formulas.Select((f,i)=>q.Measures[i].Window=="rank"?null:f.ResultType.Unit).ToArray(),result.Take(q.Limit).ToArray(),source.Count,matched,result.Length>q.Limit);
+        return new(q.Measures.Select(m=>m.Label).ToArray(),formulas.Select((f,i)=>StudioWindows.ResultUnit(q.Measures[i].Window,f.ResultType.Unit)).ToArray(),result.Take(q.Limit).ToArray(),source.Count,matched,result.Length>q.Limit);
     }
 }
