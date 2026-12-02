@@ -1,3 +1,7 @@
+## [0.19.2] - 2026-12-02
+
+- Add CI integration coverage for the actual warehouse worker with Redis and PostgreSQL: reclaim abandoned messages, ACK durable receipts, deduplicate replay, quarantine malformed envelopes, retain conflicts and future contracts. Test-only isolated stream; no runtime activation. CI and staging pending.
+
 ## [0.19.1] - 2026-12-02
 
 - Persist idempotent rejection evidence before ACK of malformed or invalid known warehouse entries. Retain conflicts, unsupported contracts and transient failures pending. Reject duplicate envelope fields; do not store raw payloads or enable ingestion. PostgreSQL regression coverage added; CI and staging pending.
