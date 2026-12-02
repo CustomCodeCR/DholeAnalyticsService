@@ -1,3 +1,7 @@
+## [0.24.0] - 2026-12-02
+
+- Expose live Agent definitions/schedules, Content campaigns and Reports templates through existing owner-authorized Studio adapters. Preserve original caller authorization, allowlisted scalar fields and pagination checks. No credentials, raw configuration or report contents. No warehouse backfill or staging acceptance claimed.
+
 ## [0.23.0] - 2026-12-02
 
 - Accept Auth role/scope, create-only AuditLogs, Reports and Notifications metadata hints. Reject sensitive entity kinds. No new fact publication or authorization grant; CI and staging pending.
