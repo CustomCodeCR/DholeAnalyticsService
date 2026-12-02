@@ -39,6 +39,16 @@ public static class StudioCatalog
          ..(currency is null?Array.Empty<StudioField>():new[]{N("amountEstimated","Monto estimado","Estimated amount",currency)})],currency,"currencyCode");
     private static StudioDataset Srm(string resource,string es,string en,string scope) => new("srm."+resource,es,en,"/api/config/srm/"+resource,"array","id","createdAt",[scope],
         [T("id","Identificador","Identifier"),T("name","Nombre","Name"),T("code","Código","Code"),B("isActive","Activo","Active"),..Dates("createdAt"),D("updatedAt","Actualización","Updated")]);
+    private static StudioDataset Credit(string currency) => new("crm.credit."+currency.ToLowerInvariant(),
+        "Límites de crédito aprobados "+currency,"Approved credit limits "+currency,
+        "/api/crm/analytics/credit-profiles","paged","id","effectiveFrom",["crm.credit.read"],
+        [T("id","Identificador","Identifier"),T("accountId","Cuenta ID","Account ID"),T("currencyCode","Moneda","Currency"),
+         N("creditLimit","Límite de crédito (no saldo)","Credit limit (not balance)",currency),
+         N("creditDays","Plazo","Credit days","d"),N("monthlyFinancingPct","Financiamiento mensual","Monthly financing","%"),
+         N("lateInterestMonthlyPct","Interés moratorio mensual","Monthly late interest","%"),T("status","Estado","Status"),
+         B("creditEnabled","Crédito habilitado","Credit enabled"),..Dates("effectiveFrom"),D("reviewAt","Revisión","Review"),
+         D("approvedAt","Aprobación","Approved"),D("createdAt","Creación","Created"),D("updatedAt","Actualización","Updated")],
+        currency,"currencyCode",FixedQuery:"currency="+currency);
     private static readonly StudioDataset[] Base = [
         new("pricing.quotes","Cotizaciones comerciales","Commercial quotations","/api/pricing/rates/commercial-report","array","id","createdAtUtc",PricingScopes,
             [..Quotes,T("month","Mes","Month"),T("day","Día","Day"),T("year","Año","Year"),T("quarter","Trimestre","Quarter"),T("week","Semana","Week")]),
@@ -101,6 +111,11 @@ public static class StudioCatalog
             [T("id","Identificador","Identifier"),T("siteKey","Sitio","Site"),T("name","Campaña","Campaign"),T("status","Estado","Status"),T("goalType","Objetivo","Goal"),D("startsAtUtc","Inicio","Start"),D("endsAtUtc","Fin","End"),..Dates("createdAtUtc"),D("updatedAtUtc","Actualización","Updated")]),
         new("reports.templates","Plantillas de reportes","Report templates","/api/reports/templates","pagedNumber","id","createdAtUtc",["reports.templates.view"],
             [T("id","Identificador","Identifier"),T("code","Código","Code"),T("name","Plantilla","Template"),T("pageSize","Tamaño página","Page size"),T("orientation","Orientación","Orientation"),B("hasPreviewPdf","Tiene vista previa","Has preview"),B("isActive","Activa","Active"),..Dates("createdAtUtc"),D("updatedAtUtc","Actualización","Updated"),D("previewGeneratedAtUtc","Vista previa generada","Preview generated")]),
+        Credit("USD"),Credit("CRC"),Credit("EUR"),
+        new("crm.creditContracts","Contratos de crédito","Credit contracts","/api/crm/analytics/credit-contracts","paged","id","startDate",["crm.contract.read"],
+            [T("id","Identificador","Identifier"),T("accountId","Cuenta ID","Account ID"),T("creditProfileId","Perfil ID","Credit profile ID"),
+             T("status","Estado","Status"),B("autoRenew","Renovación automática","Auto renew"),..Dates("startDate"),
+             D("renewalDate","Renovación","Renewal"),D("expiryDate","Vencimiento","Expiry"),D("createdAt","Creación","Created"),D("updatedAt","Actualización","Updated")]),
         new("auth.users","Usuarios y estado de acceso","Users and access status","/api/auth/users","pagedNumber","id","",["auth.users.view"],
             [T("id","Identificador","Identifier"),T("displayName","Usuario","User"),T("userTypeName","Tipo usuario","User type"),B("isActive","Activo","Active"),B("isLocked","Bloqueado","Locked"),D("lastLoginAt","Último acceso","Last login")]),
         new("auth.roles","Roles","Roles","/api/auth/roles","pagedNumber","id","",["auth.roles.view"],

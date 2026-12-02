@@ -96,4 +96,25 @@ public class StudioTests
         Assert.AreEqual(2,result.MatchedRows);
         Assert.AreEqual(30m,result.Rows.Single().Values[1]);
     }
+
+    [TestMethod]
+    public void CreditDatasetsRequireFinanceScopesAndIsolateCurrencies()
+    {
+        var u=new ClaimsPrincipal(new ClaimsIdentity([new Claim("scope","analytics.datasource.query crm.credit.read")],"jwt"));
+        var ordinary=new ClaimsPrincipal(new ClaimsIdentity([new Claim("scope","analytics.datasource.query crm.account.read-all")],"jwt"));
+        var d=StudioCatalog.Find("crm.credit.usd")!;
+        Assert.IsTrue(StudioCatalog.CanRead(u,d));
+        Assert.IsFalse(StudioCatalog.CanRead(ordinary,d));
+        Assert.IsFalse(StudioCatalog.CanRead(u,StudioCatalog.Find("crm.creditContracts")!));
+        Assert.AreEqual("currency=USD",d.FixedQuery);
+        Assert.AreEqual("USD",d.Fields.Single(x=>x.Key=="creditLimit").Unit);
+        Assert.IsFalse(d.Fields.Any(x=>x.Key is "paymentConditions" or "balance" or "receivables"));
+        var rows=new[]{
+            """{"id":"1","currencyCode":"USD","creditLimit":100}""",
+            """{"id":"2","currencyCode":"CRC","creditLimit":9000}"""
+        }.Select(x=>JsonSerializer.Deserialize<JsonElement>(x)).ToArray();
+        var result=StudioEngine.Execute(new(d.Key,[],[new("Limit","SUM(creditLimit)")]),d,d.Fields,rows,default);
+        Assert.AreEqual(1,result.MatchedRows);
+        Assert.AreEqual(100m,result.Rows.Single().Values[0]);
+    }
 }

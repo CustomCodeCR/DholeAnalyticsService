@@ -1,3 +1,7 @@
+## [0.25.0] - 2026-12-02
+
+- Add live owner-authorized CRM credit limit datasets separated by currency and credit contract data. Reuse caller authorization and CRM effective record visibility, not accounting balances. CI and staging pending.
+
 ## [0.24.1] - 2026-12-02
 
 - Reconcile accumulated Analytics candidate onto current develop while preserving hosted builds, deployment guard tests and all existing candidate functionality. Original candidate branch retained; CI and staging not yet validated.
