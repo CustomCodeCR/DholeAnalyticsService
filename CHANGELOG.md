@@ -1,3 +1,7 @@
+## [0.19.0] - 2026-12-02
+
+- Accept allowlisted Dynamics sync-connection change hints as durable reconciliation receipts, not financial facts. No implicit tenant or entity grants. Producer remains disabled; owner feed integration, CI and staging pending.
+
 ## [0.18.0] - 2026-12-02
 
 - Add disabled-by-default warehouse stream consumer for existing typed snapshots and allowlisted dirty-record hints. ACK after durable commit, reclaim pending entries, retain invalid/conflicting entries, persist reconciliation receipts without exposing source facts. Contract and PostgreSQL replay tests added. Owner reconciliation, ACL, stream isolation and end-to-end staging pending.

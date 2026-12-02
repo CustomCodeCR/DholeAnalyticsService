@@ -19,6 +19,16 @@ public sealed class DirtyRecordEventTests
     }
 
     [TestMethod]
+    public void DynamicsConnectionHintsAreNotRecordFacts()
+    {
+        var value=new DirtyRecordEventV1(Guid.NewGuid(),"DholeDynamicsConnectorService","dynamics.analytics.record.changed.v1",1,
+            DateTimeOffset.UtcNow,"sync-connection",Guid.NewGuid(),"updated");
+        Assert.IsTrue(DirtyRecordEventV1.IsAllowed(value));
+        Assert.IsFalse(DirtyRecordEventV1.IsAllowed(value with {EntityKind="invoice"}));
+        Assert.IsFalse(DirtyRecordEventV1.IsAllowed(value with {Action="deleted"}));
+    }
+
+    [TestMethod]
     public void UnrecognizedPayloadFieldsAreRejected()
     {
         var root=JsonSerializer.SerializeToElement(new {eventId=Guid.NewGuid(),sourceService="DholePricingService",
