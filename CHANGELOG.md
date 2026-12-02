@@ -1,3 +1,7 @@
+## [0.22.0] - 2026-12-02
+
+- Accept Storage, Agent and Content owner change hints for approved entities only. Confidential entities excluded. No new fact publication; owner reconciliation and CI/staging pending.
+
 ## [0.21.0] - 2026-12-02
 
 - Accept allowlisted AI and DataExtraction job change hints. Reject credentials, prompts, documents and unrelated source/entity pairs. No fact materialization or publication; CI and staging pending.

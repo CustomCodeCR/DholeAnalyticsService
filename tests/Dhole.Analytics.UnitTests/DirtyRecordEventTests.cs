@@ -52,4 +52,19 @@ public sealed class DirtyRecordEventTests
         Assert.IsFalse(DirtyRecordEventV1.IsAllowed(extraction with {EntityKind="document"}));
         Assert.IsFalse(DirtyRecordEventV1.IsAllowed(extraction with {EntityKind="email-account"}));
     }
+
+    [TestMethod]
+    public void StorageAgentAndContentHintsExcludeConfidentialEntities()
+    {
+        var value=new DirtyRecordEventV1(Guid.NewGuid(),"DholeStorageService","storage.analytics.record.changed.v1",1,
+            DateTimeOffset.UtcNow,"file",Guid.NewGuid(),"updated");
+        Assert.IsTrue(DirtyRecordEventV1.IsAllowed(value));
+        Assert.IsFalse(DirtyRecordEventV1.IsAllowed(value with {EntityKind="provider"}));
+        var agent=value with {SourceService="DholeAgentService",EventName="agent.analytics.record.changed.v1",EntityKind="schedule"};
+        Assert.IsTrue(DirtyRecordEventV1.IsAllowed(agent));
+        Assert.IsFalse(DirtyRecordEventV1.IsAllowed(agent with {EntityKind="credential"}));
+        var content=value with {SourceService="DholeContentService",EventName="content.analytics.record.changed.v1",EntityKind="campaign"};
+        Assert.IsTrue(DirtyRecordEventV1.IsAllowed(content));
+        Assert.IsFalse(DirtyRecordEventV1.IsAllowed(content with {EntityKind="submission"}));
+    }
 }

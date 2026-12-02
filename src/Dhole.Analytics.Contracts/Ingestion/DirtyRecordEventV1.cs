@@ -20,6 +20,9 @@ public sealed record DirtyRecordEventV1(Guid EventId,string SourceService,string
                 "catalog-group" or "catalog-item" or "supplier-route" or "supplier-followup" or "supplier-route-audit") => true,
             ("DholeAIService","ai.analytics.record.changed.v1","execution" or "emailjob") => true,
             ("DholeDataExtractionService","extraction.analytics.record.changed.v1","execution" or "emailjob" or "airequest") => true,
+            ("DholeStorageService","storage.analytics.record.changed.v1","file") => true,
+            ("DholeAgentService","agent.analytics.record.changed.v1","execution" or "definition" or "schedule") => true,
+            ("DholeContentService","content.analytics.record.changed.v1","item" or "menu" or "campaign") => true,
             ("DholeDynamicsConnectorService","dynamics.analytics.record.changed.v1","sync-connection") => e.Action == "updated",
             _ => false
         });
