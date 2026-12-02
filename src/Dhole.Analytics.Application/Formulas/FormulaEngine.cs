@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Dhole.Analytics.Application.Formulas;
 
 // Pure interpreter. No SQL, C#, JavaScript, reflection or external calls from user formulas.
@@ -16,7 +18,7 @@ public static class FormulaEngine
         IReadOnlyList<IReadOnlyDictionary<string, object?>> Rows, Budget Budget);
     private sealed record Bound(FormulaType Type, Func<Frame, object?> Evaluate, bool ZeroLiteral = false);
     private static readonly HashSet<string> Aggregates = new(StringComparer.Ordinal)
-    { "SUM", "AVG", "COUNT", "COUNT_DISTINCT", "COUNT_IF", "MIN", "MAX", "MEDIAN", "PERCENTILE" };
+    { "SUM", "AVG", "COUNT", "COUNT_DISTINCT", "COUNT_IF", "SUM_IF", "AVG_IF", "MIN_IF", "MAX_IF", "MIN", "MAX", "MEDIAN", "PERCENTILE" };
 
     public static CompiledFormula Compile(string expression, IReadOnlyDictionary<string, FormulaType> authorizedFields,
         FormulaMode mode, FormulaLimits? configuredLimits = null)
@@ -27,10 +29,16 @@ public static class FormulaEngine
             throw new FormulaException("formula.limits");
         if (string.IsNullOrWhiteSpace(expression) || expression.Length > limits.MaxCharacters)
             throw new FormulaException("formula.length");
+        return CompileAst(new FormulaParser(expression, limits).Parse(), authorizedFields, mode, limits);
+    }
+
+    // Used only by trusted in-process planners after parsing and validating the original expression.
+    internal static CompiledFormula CompileAst(Expr expr, IReadOnlyDictionary<string, FormulaType> authorizedFields,
+        FormulaMode mode, FormulaLimits limits)
+    {
         // Exact field keys only. Never rely on a caller dictionary's permissive comparer.
         var fields = new Dictionary<string, FormulaType>(authorizedFields, StringComparer.Ordinal);
         var dependencies = new HashSet<string>(StringComparer.Ordinal);
-        var expr = new FormulaParser(expression, limits).Parse();
 
         static Bound Wrap(FormulaType type, Func<Frame, object?> eval, bool zero = false) =>
             new(type, frame => { frame.Budget.Tick(); return eval(frame); }, zero);
@@ -186,10 +194,11 @@ public static class FormulaEngine
                         if (context != FormulaMode.Aggregate) throw new FormulaException("formula.aggregate.context");
                         var args = call.Arguments.Select(x => Bind(x, FormulaMode.Record, depth + 1)).ToArray();
                         if (call.Name == "COUNT") Arity(args, 0, 1);
-                        else if (call.Name == "PERCENTILE") Arity(args, 2, 2);
+                        else if (call.Name is "PERCENTILE" or "SUM_IF" or "AVG_IF" or "MIN_IF" or "MAX_IF") Arity(args, 2, 2);
                         else Arity(args, 1, 1);
                         if (call.Name == "COUNT_IF") Require(args[0], FormulaKind.Boolean);
-                        if (call.Name is "SUM" or "AVG" or "MIN" or "MAX" or "MEDIAN" or "PERCENTILE") Require(args[0], FormulaKind.Number);
+                        if (call.Name is "SUM_IF" or "AVG_IF" or "MIN_IF" or "MAX_IF") Require(args[1], FormulaKind.Boolean);
+                        if (call.Name is "SUM" or "SUM_IF" or "AVG" or "AVG_IF" or "MIN" or "MIN_IF" or "MAX" or "MAX_IF" or "MEDIAN" or "PERCENTILE") Require(args[0], FormulaKind.Number);
                         decimal fraction = 0.5m;
                         if (call.Name == "PERCENTILE")
                         {
@@ -206,6 +215,7 @@ public static class FormulaEngine
                             foreach (var row in f.Rows)
                             {
                                 f.Budget.Tick();
+                                if((call.Name is "SUM_IF" or "AVG_IF" or "MIN_IF" or "MAX_IF")&&args[1].Evaluate(new(row, [], f.Budget)) is not true)continue;
                                 var value = args[0].Evaluate(new(row, [], f.Budget));
                                 if (value is not null) values.Add(value);
                             }
@@ -214,10 +224,10 @@ public static class FormulaEngine
                             if (call.Name == "COUNT_IF") return (decimal)values.Count(x => x is true);
                             if (values.Count == 0) return null;
                             var numbers = values.Cast<decimal>().ToArray();
-                            if (call.Name == "SUM") return numbers.Sum();
-                            if (call.Name == "AVG") return numbers.Average();
-                            if (call.Name == "MIN") return numbers.Min();
-                            if (call.Name == "MAX") return numbers.Max();
+                            if (call.Name is "SUM" or "SUM_IF") return numbers.Sum();
+                            if (call.Name is "AVG" or "AVG_IF") return numbers.Average();
+                            if (call.Name is "MIN" or "MIN_IF") return numbers.Min();
+                            if (call.Name is "MAX" or "MAX_IF") return numbers.Max();
                             Array.Sort(numbers);
                             var rank = fraction * (numbers.Length - 1);
                             var low = (int)decimal.Floor(rank); var high = (int)decimal.Ceiling(rank);
@@ -254,6 +264,37 @@ public static class FormulaEngine
                                 throw new FormulaException("formula.round.precision");
                             return Wrap(new(FormulaKind.Number, operands[0].Type.Unit),
                                 f => Number(operands[0].Evaluate(f)) is { } n ? decimal.Round(n, (int)digits, MidpointRounding.AwayFromZero) : null);
+                        case "QUANTITY":
+                        {
+                            Arity(operands, 2, 2);
+                            // Explicit unit annotation of a numeric literal, never a cast of field values.
+                            if (call.Arguments[0] is not LiteralExpr { Value: decimal } &&
+                                call.Arguments[0] is not UnaryExpr { Operator: "+" or "-", Operand: LiteralExpr { Value: decimal } })
+                                throw new FormulaException("formula.quantity.literal");
+                            if (call.Arguments[1] is not LiteralExpr { Value: string quantityUnit } ||
+                                string.IsNullOrWhiteSpace(quantityUnit) || quantityUnit.Length > 32 ||
+                                !fields.Values.Any(t => t.Kind == FormulaKind.Number && t.Unit == quantityUnit) &&
+                                quantityUnit is not ("minutes" or "hours" or "days"))
+                                throw new FormulaException("formula.unit");
+                            return Wrap(new(FormulaKind.Number, quantityUnit), f => operands[0].Evaluate(f));
+                        }
+                        case "DATE":
+                        {
+                            Arity(operands, 1, 1);
+                            if (call.Arguments[0] is not LiteralExpr { Value: string dateText } ||
+                                !DateOnly.TryParseExact(dateText, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ||
+                                date == DateOnly.MaxValue)
+                                throw new FormulaException("formula.date.literal");
+                            var midnight = new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), TimeSpan.FromHours(-6)).ToUniversalTime();
+                            return Wrap(FormulaType.Instant, _ => midnight);
+                        }
+                        case "LOCAL_DATE":
+                        {
+                            Arity(operands, 1, 1); Require(operands[0], FormulaKind.Instant);
+                            return Wrap(FormulaType.Instant, f => operands[0].Evaluate(f) is DateTimeOffset instant
+                                ? new DateTimeOffset(instant.ToOffset(TimeSpan.FromHours(-6)).Date, TimeSpan.FromHours(-6)).ToUniversalTime()
+                                : null);
+                        }
                         case "DATEDIFF":
                         {
                             Arity(operands, 3, 3); Require(operands[0], FormulaKind.Instant); Require(operands[1], FormulaKind.Instant);

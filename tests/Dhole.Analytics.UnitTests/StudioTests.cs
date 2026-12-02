@@ -37,6 +37,63 @@ public class StudioTests
     public void RejectUnknownDatasetAndUnboundedGroups()
     {
         Assert.IsFalse(StudioCatalog.ValidShape(new("http://example.com",[],[new("Count","COUNT()")])));
-        Assert.IsFalse(StudioCatalog.ValidShape(new("operations.cases",["status","teamName","id","idtra"],[new("Count","COUNT()")])));
+        Assert.IsFalse(StudioCatalog.ValidShape(new("operations.cases",["status","teamName","id","idtra","month","day","year"],[new("Count","COUNT()")])));
+    }
+
+    [TestMethod]
+    public void TypedFiltersAreExactAndLegacyEqualityRemainsCompatible()
+    {
+        var d=StudioCatalog.Find("pricing.sales.usd")!;
+        var rows=new[]{
+            """{"id":"1","status":"AcceptedByClient","currencyValue":"USD","clientName":"Acme","totalSaleAmount":100,"acceptedAtUtc":"2026-11-10T12:00:00Z"}""",
+            """{"id":"2","status":"AcceptedByClient","currencyValue":"USD","clientName":"ACME West","totalSaleAmount":250,"acceptedAtUtc":"2026-11-20T12:00:00Z"}""",
+            """{"id":"3","status":"AcceptedByClient","currencyValue":"USD","totalSaleAmount":500}"""
+        }.Select(x=>JsonSerializer.Deserialize<JsonElement>(x)).ToArray();
+        var q=new StudioQuery(d.Key,[],[new("Count","COUNT()")],Filters:[new("clientName","acme","contains"),new("totalSaleAmount","150","gte"),new("acceptedAtUtc","2026-11-15","gte")]);
+        Assert.AreEqual(1,StudioEngine.Execute(q,d,d.Fields,rows,default).MatchedRows);
+        Assert.AreEqual(1,StudioEngine.Execute(q with {Filters=[new("clientName","Acme")]},d,d.Fields,rows,default).MatchedRows);
+        Assert.AreEqual(1,StudioEngine.Execute(q with {Filters=[new("clientName","","isNull")]},d,d.Fields,rows,default).MatchedRows);
+        Assert.IsFalse(StudioCatalog.ValidShape(q with {Filters=[new("clientName","10","gt")]}));
+        Assert.IsFalse(StudioCatalog.ValidShape(q with {Filters=[new("totalSaleAmount","NaN","gte")]}));
+        Assert.IsFalse(StudioCatalog.ValidShape(q with {Filters=[new("totalSaleAmount","1","unknown")]}));
+        Assert.ThrowsExactly<FormulaException>(()=>StudioEngine.Execute(q with {Filters=[new("totalCostAmount","0","gt")]},d,d.Fields.Where(x=>x.Key!="totalCostAmount").ToArray(),rows,default));
+    }
+
+    [TestMethod]
+    public void AdditionalOwnerDatasetsUseExplicitScopesAndSafeFields()
+    {
+        var cases=new[]{
+            (Key:"agent.definitions",Scope:"agent.definitions.view",Path:"/api/agents/definitions",Shape:"array",Forbidden:"configurationJson"),
+            (Key:"agent.schedules",Scope:"agent.schedules.view",Path:"/api/agents/schedules",Shape:"array",Forbidden:"inputJson"),
+            (Key:"content.campaigns",Scope:"cms.campaigns.view",Path:"/api/content/campaigns",Shape:"array",Forbidden:"settingsJson"),
+            (Key:"reports.templates",Scope:"reports.templates.view",Path:"/api/reports/templates",Shape:"pagedNumber",Forbidden:"htmlContent")
+        };
+        foreach(var item in cases)
+        {
+            var d=StudioCatalog.Find(item.Key)!;
+            var denied=new ClaimsPrincipal(new ClaimsIdentity([new Claim("scope","analytics.datasource.query")],"jwt"));
+            var granted=new ClaimsPrincipal(new ClaimsIdentity([new Claim("scope","analytics.datasource.query "+item.Scope)],"jwt"));
+            Assert.AreEqual(item.Path,d.Path);
+            Assert.AreEqual(item.Shape,d.Shape);
+            Assert.IsFalse(StudioCatalog.CanRead(denied,d));
+            Assert.IsTrue(StudioCatalog.CanRead(granted,d));
+            Assert.IsFalse(StudioCatalog.Fields(granted,d).Any(f=>f.Key==item.Forbidden));
+            Assert.IsFalse(StudioCatalog.Fields(granted,d).Any(f=>f.Key=="credentialId"));
+            Assert.IsFalse(StudioCatalog.ValidShape(new(d.Key,[item.Forbidden],[new("Count","COUNT()")])));
+        }
+    }
+
+    [TestMethod]
+    public void ScheduleMeasuresUseRealTypedFieldsWithoutCredentialData()
+    {
+        var d=StudioCatalog.Find("agent.schedules")!;
+        var rows=new[]{
+            """{"id":"1","scheduleType":"Interval","intervalMinutes":15,"isActive":true}""",
+            """{"id":"2","scheduleType":"Interval","intervalMinutes":45,"isActive":true}"""
+        }.Select(x=>JsonSerializer.Deserialize<JsonElement>(x)).ToArray();
+        var q=new StudioQuery(d.Key,["scheduleType"],[new("Count","COUNT()"),new("Interval","AVG(intervalMinutes)")]);
+        var result=StudioEngine.Execute(q,d,d.Fields,rows,default);
+        Assert.AreEqual(2,result.MatchedRows);
+        Assert.AreEqual(30m,result.Rows.Single().Values[1]);
     }
 }
