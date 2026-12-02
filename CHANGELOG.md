@@ -1,3 +1,7 @@
+## [0.19.1] - 2026-12-02
+
+- Persist idempotent rejection evidence before ACK of malformed or invalid known warehouse entries. Retain conflicts, unsupported contracts and transient failures pending. Reject duplicate envelope fields; do not store raw payloads or enable ingestion. PostgreSQL regression coverage added; CI and staging pending.
+
 ## [0.19.0] - 2026-12-02
 
 - Accept allowlisted Dynamics sync-connection change hints as durable reconciliation receipts, not financial facts. No implicit tenant or entity grants. Producer remains disabled; owner feed integration, CI and staging pending.
