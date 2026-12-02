@@ -67,4 +67,23 @@ public sealed class DirtyRecordEventTests
         Assert.IsTrue(DirtyRecordEventV1.IsAllowed(content));
         Assert.IsFalse(DirtyRecordEventV1.IsAllowed(content with {EntityKind="submission"}));
     }
+
+    [TestMethod]
+    public void AdministrativeAndNotificationHintsExcludeSensitiveRecords()
+    {
+        var value=new DirtyRecordEventV1(Guid.NewGuid(),"DholeAuthService","auth.analytics.record.changed.v1",1,
+            DateTimeOffset.UtcNow,"role",Guid.NewGuid(),"updated");
+        Assert.IsTrue(DirtyRecordEventV1.IsAllowed(value));
+        Assert.IsFalse(DirtyRecordEventV1.IsAllowed(value with {EntityKind="user"}));
+        Assert.IsFalse(DirtyRecordEventV1.IsAllowed(value with {EntityKind="session"}));
+        var audit=value with {SourceService="DholeAuditLogsService",EventName="audit.analytics.record.changed.v1",EntityKind="audit-event",Action="created"};
+        Assert.IsTrue(DirtyRecordEventV1.IsAllowed(audit));
+        Assert.IsFalse(DirtyRecordEventV1.IsAllowed(audit with {Action="updated"}));
+        var reports=value with {SourceService="DholeReportsService",EventName="reports.analytics.record.changed.v1",EntityKind="content-event"};
+        Assert.IsTrue(DirtyRecordEventV1.IsAllowed(reports));
+        Assert.IsFalse(DirtyRecordEventV1.IsAllowed(reports with {EntityKind="submission"}));
+        var notification=value with {SourceService="DholeNotificationsService",EventName="notifications.analytics.record.changed.v1",EntityKind="message"};
+        Assert.IsTrue(DirtyRecordEventV1.IsAllowed(notification));
+        Assert.IsFalse(DirtyRecordEventV1.IsAllowed(notification with {EntityKind="recipient"}));
+    }
 }

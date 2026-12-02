@@ -23,6 +23,10 @@ public sealed record DirtyRecordEventV1(Guid EventId,string SourceService,string
             ("DholeStorageService","storage.analytics.record.changed.v1","file") => true,
             ("DholeAgentService","agent.analytics.record.changed.v1","execution" or "definition" or "schedule") => true,
             ("DholeContentService","content.analytics.record.changed.v1","item" or "menu" or "campaign") => true,
+            ("DholeAuthService","auth.analytics.record.changed.v1","role" or "scope") => true,
+            ("DholeAuditLogsService","audit.analytics.record.changed.v1","audit-event") => e.Action == "created",
+            ("DholeReportsService","reports.analytics.record.changed.v1","template" or "content-event") => true,
+            ("DholeNotificationsService","notifications.analytics.record.changed.v1","message") => true,
             ("DholeDynamicsConnectorService","dynamics.analytics.record.changed.v1","sync-connection") => e.Action == "updated",
             _ => false
         });
