@@ -1,0 +1,7 @@
+# Operations case warehouse projection — candidate
+
+The proposed operations.analytics.case.snapshot.v1 contract uses the Operations-owned CompanyId, Id, Version, Idtra, AccountId, quote references, status, modality, aperture type, country codes and timestamps. Excludes opening JSON, contact data, documents, assignments and financial values. Drafts missing required identity are rejected. Timestamps normalize to PostgreSQL microsecond precision.
+
+The Analytics-side store durably writes a company-qualified current row, immutable revisions and event receipts, with framework Inbox and metadata-only Outbox invalidation in a single transaction. Late history does not overwrite the latest row. Duplicate event IDs with changed envelopes and conflicting revisions fail closed. Only current changes invalidate.
+
+The producer, transport subscription/reclaim, historical cursor and completeness reconciliation, tombstones, current-owner row authorization and query publication are NOT enabled. Contract review against all Operations write paths and real owner events is required before ingestion. No external endpoint accepts this envelope. Do not expose current rows solely on a module scope, and do not join transactional databases. Existing live owner-authorized REST Studio remains unchanged. PostgreSQL integration tests exercise persisted current/history, tenant isolation and retries of the same event; these tests are synthetic, not historical completeness evidence.

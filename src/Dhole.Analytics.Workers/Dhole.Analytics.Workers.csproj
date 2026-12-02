@@ -6,4 +6,4 @@
 <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.13" /><ProjectReference Include="../Dhole.Analytics.Application/Dhole.Analytics.Application.csproj" />
 <ProjectReference Include="../Dhole.Analytics.Infrastructure/Dhole.Analytics.Infrastructure.csproj" />
 <ProjectReference Include="../Dhole.Analytics.Persistence/Dhole.Analytics.Persistence.csproj" />
-<ProjectReference Include="../Dhole.Analytics.Contracts/Dhole.Analytics.Contracts.csproj" /></ItemGroup></Project>
+<ProjectReference Include="../Dhole.Analytics.Contracts/Dhole.Analytics.Contracts.csproj" /></ItemGroup><ItemGroup><InternalsVisibleTo Include="Dhole.Analytics.UnitTests" /></ItemGroup></Project>
