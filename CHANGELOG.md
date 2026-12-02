@@ -1,3 +1,7 @@
+## [0.18.0] - 2026-12-02
+
+- Add disabled-by-default warehouse stream consumer for existing typed snapshots and allowlisted dirty-record hints. ACK after durable commit, reclaim pending entries, retain invalid/conflicting entries, persist reconciliation receipts without exposing source facts. Contract and PostgreSQL replay tests added. Owner reconciliation, ACL, stream isolation and end-to-end staging pending.
+
 ## [0.17.0] - 2026-12-01
 
 - Add Operations case warehouse candidate contract, PostgreSQL current/history/receipt projections, transactional Inbox/Outbox invalidation, tenant-qualified indexes, microsecond timestamp normalization and migration/integration tests. Producer, Redis consumption, source ACL and publication remain disabled pending owner contract and acceptance. CI/staging pending.

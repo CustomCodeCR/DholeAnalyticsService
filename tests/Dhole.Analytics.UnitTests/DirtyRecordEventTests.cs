@@ -1,0 +1,29 @@
+using System.Text.Json;
+using Dhole.Analytics.Contracts.Ingestion;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+[TestClass]
+public sealed class DirtyRecordEventTests
+{
+    [TestMethod]
+    public void OnlyKnownSourceKindPairsAreAccepted()
+    {
+        var value=new DirtyRecordEventV1(Guid.NewGuid(),"DholePricingService","pricing.analytics.record.changed.v1",1,
+            DateTimeOffset.UtcNow,"rate",Guid.NewGuid(),"updated");
+        Assert.IsTrue(DirtyRecordEventV1.IsAllowed(value));
+        Assert.IsFalse(DirtyRecordEventV1.IsAllowed(value with { SourceService="DholeCRMService" }));
+        Assert.IsFalse(DirtyRecordEventV1.IsAllowed(value with { EntityKind="supplier-bank" }));
+        Assert.IsFalse(DirtyRecordEventV1.IsAllowed(value with { RecordId=Guid.Empty }));
+        var root=JsonSerializer.SerializeToElement(value,new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        Assert.AreEqual(value,DirtyRecordEventV1.Parse(root));
+    }
+
+    [TestMethod]
+    public void UnrecognizedPayloadFieldsAreRejected()
+    {
+        var root=JsonSerializer.SerializeToElement(new {eventId=Guid.NewGuid(),sourceService="DholePricingService",
+            eventName="pricing.analytics.record.changed.v1",schemaVersion=1,occurredAtUtc=DateTimeOffset.UtcNow,
+            entityKind="rate",recordId=Guid.NewGuid(),action="updated",companyId=Guid.NewGuid()});
+        Assert.IsNull(DirtyRecordEventV1.Parse(root));
+    }
+}
