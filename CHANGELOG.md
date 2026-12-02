@@ -1,3 +1,7 @@
+## [0.20.0] - 2026-12-02
+
+- Add durable reconciliation leases, exclusive source batches, expiry recovery, fenced retries and bounded backoff. Add PostgreSQL concurrency regression coverage. Owner adapters and atomic completion remain pending; no activation or publication.
+
 ## [0.19.2] - 2026-12-02
 
 - Add CI integration coverage for the actual warehouse worker with Redis and PostgreSQL: reclaim abandoned messages, ACK durable receipts, deduplicate replay, quarantine malformed envelopes, retain conflicts and future contracts. Test-only isolated stream; no runtime activation. CI and staging pending.
