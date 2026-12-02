@@ -18,6 +18,8 @@ public sealed record DirtyRecordEventV1(Guid EventId,string SourceService,string
                 "opportunity-quote" or "credit-profile" or "credit-contract" or "account-viewer-grant" or "account-assignment") => true,
             ("DholeConfigService","config.analytics.record.changed.v1",
                 "catalog-group" or "catalog-item" or "supplier-route" or "supplier-followup" or "supplier-route-audit") => true,
+            ("DholeAIService","ai.analytics.record.changed.v1","execution" or "emailjob") => true,
+            ("DholeDataExtractionService","extraction.analytics.record.changed.v1","execution" or "emailjob" or "airequest") => true,
             ("DholeDynamicsConnectorService","dynamics.analytics.record.changed.v1","sync-connection") => e.Action == "updated",
             _ => false
         });

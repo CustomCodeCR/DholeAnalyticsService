@@ -36,4 +36,20 @@ public sealed class DirtyRecordEventTests
             entityKind="rate",recordId=Guid.NewGuid(),action="updated",companyId=Guid.NewGuid()});
         Assert.IsNull(DirtyRecordEventV1.Parse(root));
     }
+
+    [TestMethod]
+    public void AiAndExtractionHintsAcceptOnlyApprovedJobs()
+    {
+        var value=new DirtyRecordEventV1(Guid.NewGuid(),"DholeAIService","ai.analytics.record.changed.v1",1,
+            DateTimeOffset.UtcNow,"execution",Guid.NewGuid(),"updated");
+        Assert.IsTrue(DirtyRecordEventV1.IsAllowed(value));
+        Assert.IsFalse(DirtyRecordEventV1.IsAllowed(value with {EntityKind="connection"}));
+        Assert.IsFalse(DirtyRecordEventV1.IsAllowed(value with {EntityKind="prompt"}));
+        Assert.IsFalse(DirtyRecordEventV1.IsAllowed(value with {SourceService="DholeDataExtractionService"}));
+        var extraction=value with {SourceService="DholeDataExtractionService",
+            EventName="extraction.analytics.record.changed.v1",EntityKind="airequest"};
+        Assert.IsTrue(DirtyRecordEventV1.IsAllowed(extraction));
+        Assert.IsFalse(DirtyRecordEventV1.IsAllowed(extraction with {EntityKind="document"}));
+        Assert.IsFalse(DirtyRecordEventV1.IsAllowed(extraction with {EntityKind="email-account"}));
+    }
 }

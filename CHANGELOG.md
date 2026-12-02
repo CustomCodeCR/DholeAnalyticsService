@@ -1,3 +1,7 @@
+## [0.21.0] - 2026-12-02
+
+- Accept allowlisted AI and DataExtraction job change hints. Reject credentials, prompts, documents and unrelated source/entity pairs. No fact materialization or publication; CI and staging pending.
+
 ## [0.20.0] - 2026-12-02
 
 - Add durable reconciliation leases, exclusive source batches, expiry recovery, fenced retries and bounded backoff. Add PostgreSQL concurrency regression coverage. Owner adapters and atomic completion remain pending; no activation or publication.
