@@ -35,6 +35,7 @@ jobs:
       DHOLE_IMAGE_TAG: latest
       DHOLE_NETWORK: dhole
       COMPOSE_PROJECT: dhole
+      ANALYTICS_RUNTIME_ONLY: 'true'
     steps:
       - name: Acquire host deployment lease (shared)
         timeout-minutes: 3
@@ -122,13 +123,14 @@ jobs:
             sleep 3
           done
           test "$ready" = 1
-          test "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://$ip:8080/api/analytics/status")" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://$ip:8080/api/analytics/status")" = 404
           "${compose[@]}" up -d --no-deps --force-recreate --pull never analytics-workers
           worker="$("${compose[@]}" ps -q analytics-workers)"
           test -n "$worker"
           sleep 15
           test "$(docker inspect -f '{{.State.Running}} {{.RestartCount}}' "$worker")" = "true 0"
           "${compose[@]}" ps analytics-api analytics-workers
+          curl -fsS --retry 3 --max-time 10 https://api.logisticacastrofallas.com/api/health/analytics | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["status"]=="Healthy" and d["version"]==sys.argv[1]' "$expected_version"
       - name: Remove temporary environment files
         if: always()
         run: |

@@ -1,3 +1,7 @@
+## [0.10.3] - 2026-12-06
+
+- PATCH: add tested internal runtime-only production deployment with PostgreSQL/Redis health, no business API routes and existing outbox worker. Preserve staging business features; authenticated production exposure remains a separate release.
+
 ## [0.10.2] - 2026-12-01
 
 - Offload staging image builds to GitHub-hosted CI, verify exact commit artifacts and retain existing host lease and runtime validation. Candidate only; production unchanged.

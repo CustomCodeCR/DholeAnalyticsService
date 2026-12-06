@@ -150,3 +150,27 @@ for attempt in range(2):
                 stop(worker)
     finally:
         stop(process)
+
+# The runtime-only deployment must not publish any business endpoint, even for a valid token.
+env["Analytics__RuntimeOnly"] = "true"
+process = start_api()
+try:
+    for _ in range(60):
+        if process.poll() is not None:
+            raise RuntimeError("Runtime-only API exited")
+        try:
+            code, body = request("/health")
+            if code == 200:
+                assert json.loads(body)["version"] == expected
+                break
+        except (URLError, TimeoutError):
+            pass
+        time.sleep(1)
+    else:
+        raise RuntimeError("Runtime-only API not ready")
+    for path in ("/api/analytics/status", "/api/analytics/datasets", "/api/analytics/workspace"):
+        assert request(path)[0] == 404
+        assert request(path, token("analytics.dashboard.view analytics.datasource.query"))[0] == 404
+    print("PASS runtime-only deployment: PostgreSQL/Redis healthy, business routes not mapped")
+finally:
+    stop(process)
