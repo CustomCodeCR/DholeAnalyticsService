@@ -1,0 +1,36 @@
+name: Analytics foundation actual staging Gateway acceptance
+on:
+  push:
+    branches: [feature/analytics-semantic-catalog]
+    paths:
+      - scripts/verify_staging_gateway.py
+      - .github/workflows/staging-gateway-acceptance.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: analytics-staging-gateway-acceptance
+  cancel-in-progress: false
+jobs:
+  authenticated-gateway:
+    if: github.repository == 'CustomCodeCR/DholeAnalyticsService' && github.ref == 'refs/heads/feature/analytics-semantic-catalog'
+    runs-on: [self-hosted, linux, x64, dhole]
+    timeout-minutes: 8
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify isolated staging Gateway using real Auth QA accounts
+        env:
+          ANALYTICS_STAGING_ALLOWED_EMAIL: ${{ secrets.ANALYTICS_STAGING_ALLOWED_EMAIL }}
+          ANALYTICS_STAGING_ALLOWED_PASSWORD: ${{ secrets.ANALYTICS_STAGING_ALLOWED_PASSWORD }}
+          ANALYTICS_STAGING_DENIED_EMAIL: ${{ secrets.ANALYTICS_STAGING_DENIED_EMAIL }}
+          ANALYTICS_STAGING_DENIED_PASSWORD: ${{ secrets.ANALYTICS_STAGING_DENIED_PASSWORD }}
+        run: python3 scripts/verify_staging_gateway.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: analytics-foundation-staging-gateway
+          path: AnalyticsAcceptance/staging-gateway.json
+          if-no-files-found: warn

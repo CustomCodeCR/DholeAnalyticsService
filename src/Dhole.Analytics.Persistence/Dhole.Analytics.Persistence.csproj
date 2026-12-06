@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup><ItemGroup><PackageReference Include="CustomCodeFramework.Postgres.EntityFramework" Version="0.2.0" />
+<PackageReference Include="CustomCodeFramework.Messaging" Version="0.2.0" />
+<PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.13" />
+<PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.13" /><ProjectReference Include="../Dhole.Analytics.Application/Dhole.Analytics.Application.csproj" />
+<ProjectReference Include="../Dhole.Analytics.Domain/Dhole.Analytics.Domain.csproj" />
+<ProjectReference Include="../Dhole.Analytics.Contracts/Dhole.Analytics.Contracts.csproj" /></ItemGroup></Project>
