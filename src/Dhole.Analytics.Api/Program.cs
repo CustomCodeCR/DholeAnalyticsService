@@ -35,9 +35,13 @@ app.MapGet("/health", async (ServiceDbContext db, IServiceProvider services, Can
         return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     }
 }).AllowAnonymous();
-app.MapGet("/api/analytics/status",(HttpContext context)=>AnalyticsAuthorization.HasScope(context.User,"analytics.dashboard.view")?Results.Ok(new {service="DholeAnalyticsService",version,datasetsEnabled=false}):Results.Forbid()).RequireAuthorization();
-app.MapCatalogEndpoints();
-app.MapPreviewEndpoints();
-app.MapDashboardEndpoints();
-app.MapStudioEndpoints();
+// Runtime-only production provisioning does not publish unaccepted business endpoints.
+if (!builder.Configuration.GetValue<bool>("Analytics:RuntimeOnly"))
+{
+    app.MapGet("/api/analytics/status",(HttpContext context)=>AnalyticsAuthorization.HasScope(context.User,"analytics.dashboard.view")?Results.Ok(new {service="DholeAnalyticsService",version,datasetsEnabled=false}):Results.Forbid()).RequireAuthorization();
+    app.MapCatalogEndpoints();
+    app.MapPreviewEndpoints();
+    app.MapDashboardEndpoints();
+    app.MapStudioEndpoints();
+}
 app.Run();
