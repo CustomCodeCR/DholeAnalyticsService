@@ -1,7 +1,9 @@
+using System.Data;
 using Dhole.Analytics.Application;
 using Dhole.Analytics.Application.Queries;
 using Dhole.Analytics.Persistence.DbContexts;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Dhole.Analytics.Persistence.Queries;
 
@@ -17,13 +19,32 @@ public sealed class PricingProjectionDiagnostics(ServiceDbContext db)
             access.CompanyIds.Count==0 || access.CompanyIds.Any(id=>id==Guid.Empty) ||
             !access.AllowedFields.Contains("company_id",StringComparer.Ordinal))
             throw new QueryValidationException("query.source.forbidden");
-        var companies=access.CompanyIds.Distinct().ToArray();
-        // Aggregate in PostgreSQL, not by downloading revision history.
-        var perSale=db.PricingSaleRevisions.AsNoTracking().Where(x=>companies.Contains(x.CompanyId))
-            .GroupBy(x=>new {x.CompanyId,x.SaleId})
-            .Select(g=>new {g.Key.CompanyId, Slots=g.Max(x=>x.AggregateVersion)-g.LongCount(), Last=g.Max(x=>x.IngestedAtUtc)});
-        return await perSale.GroupBy(x=>x.CompanyId)
-            .Select(g=>new PricingProjectionHealth(g.Key,g.LongCount(),g.Sum(x=>x.Slots>0?1L:0L),
-                g.Sum(x=>x.Slots),g.Max(x=>x.Last))).OrderBy(x=>x.CompanyId).ToListAsync(ct);
+        const string sql = """
+            WITH per_sale AS (
+                SELECT company_id, sale_id, MAX(aggregate_version)-COUNT(*) AS slots,
+                       MAX(ingested_at_utc) AS last_ingested
+                FROM analytics.pricing_sale_revisions
+                WHERE company_id = ANY(@companies)
+                GROUP BY company_id, sale_id
+            )
+            SELECT company_id, COUNT(*), COUNT(*) FILTER (WHERE slots > 0),
+                   SUM(slots)::bigint, MAX(last_ingested)
+            FROM per_sale GROUP BY company_id ORDER BY company_id
+            """;
+        var connection=(NpgsqlConnection)db.Database.GetDbConnection();
+        var opened=connection.State!=ConnectionState.Open;
+        if(opened) await connection.OpenAsync(ct);
+        try
+        {
+            await using var command=new NpgsqlCommand(sql,connection){CommandTimeout=15};
+            command.Parameters.AddWithValue("companies",access.CompanyIds.Distinct().ToArray());
+            await using var reader=await command.ExecuteReaderAsync(ct);
+            var result=new List<PricingProjectionHealth>();
+            while(await reader.ReadAsync(ct))
+                result.Add(new(reader.GetGuid(0),reader.GetInt64(1),reader.GetInt64(2),reader.GetInt64(3),
+                    reader.GetFieldValue<DateTimeOffset>(4)));
+            return result;
+        }
+        finally { if(opened) await connection.CloseAsync(); }
     }
 }
