@@ -23,6 +23,28 @@ public class StudioTests
         Assert.AreEqual(20m,result.Rows.Single().Values[1]);
     }
     [TestMethod]
+    public void TemporalDimensionsAndTypedFiltersPreserveLegacyQueries()
+    {
+        var d=StudioCatalog.Find("pricing.sales.usd")!;
+        var rows=new[]{
+            """{"id":"1","status":"AcceptedByClient","currencyValue":"USD","clientName":"ACME","totalSaleAmount":100,"acceptedAtUtc":"2026-12-01T03:00:00Z"}""",
+            """{"id":"2","status":"AcceptedByClient","currencyValue":"USD","clientName":"Other","totalSaleAmount":25,"acceptedAtUtc":"2026-12-01T12:00:00Z"}"""
+        }.Select(x=>JsonSerializer.Deserialize<JsonElement>(x)).ToArray();
+        var q=new StudioQuery(d.Key,["year","quarter","week"],[new("Sale","SUM(totalSaleAmount)")],
+            [new("totalSaleAmount","50","gte"),new("clientName","ac","contains")]);
+        var result=StudioEngine.Execute(q,d,d.Fields,rows,default);
+        Assert.AreEqual(1,result.MatchedRows);
+        Assert.AreEqual("2026 / 2026-Q4 / 2026-11-30",result.Rows.Single().Label);
+        Assert.AreEqual(100m,result.Rows.Single().Values[0]);
+        Assert.IsFalse(StudioCatalog.ValidShape(q with { Filters=[new("clientName","10","gt")] }));
+        Assert.IsFalse(StudioCatalog.ValidShape(q with { Filters=[new("totalSaleAmount","NaN","gte")] }));
+        Assert.IsFalse(StudioCatalog.ValidShape(q with { Filters=[new("totalSaleAmount","0","unknown")] }));
+        var legacy=StudioEngine.Execute(q with { Filters=[new("clientName","Other")] },d,d.Fields,rows,default);
+        Assert.AreEqual(25m,legacy.Rows.Single().Values[0]);
+        var missing=StudioEngine.Execute(q with { Filters=[new("validTo","","isNull")] },d,d.Fields,rows,default);
+        Assert.AreEqual(2,missing.MatchedRows);
+    }
+    [TestMethod]
     public void FinancialFieldsNeedExplicitScope()
     {
         var d=StudioCatalog.Find("pricing.sales.usd")!;

@@ -1,3 +1,7 @@
+## [0.11.0] - 2026-12-11
+
+- MINOR: add week, quarter and year dimensions and validated Studio comparison, contains and null filters. Preserve legacy equality, source authorization, query bounds and private workspaces. Historical warehouse ingestion and cross-domain publication remain pending.
+
 ## [0.10.3] - 2026-12-06
 
 - PATCH: add tested internal runtime-only production deployment with PostgreSQL/Redis health, no business API routes and existing outbox worker. Preserve staging business features; authenticated production exposure remains a separate release.

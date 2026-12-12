@@ -47,6 +47,13 @@ public static class StudioEngine
             var local=baseDate?.ToOffset(CrOffset).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
             if(allowed.ContainsKey("day"))row["day"]=local;
             if(allowed.ContainsKey("month"))row["month"]=local?[..7];
+            if(baseDate is { } instant)
+            {
+                var date=instant.ToOffset(CrOffset);
+                if(allowed.ContainsKey("week"))row["week"]=date.AddDays(-(((int)date.DayOfWeek+6)%7)).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
+                if(allowed.ContainsKey("quarter"))row["quarter"]=$"{date.Year:D4}-Q{(date.Month-1)/3+1}";
+                if(allowed.ContainsKey("year"))row["year"]=date.Year.ToString("D4",CultureInfo.InvariantCulture);
+            }
             if(allowed.ContainsKey("response_hours")&&row.GetValueOrDefault("requestedAtUtc") is DateTimeOffset start&&
                 row.GetValueOrDefault("completedAtUtc") is DateTimeOffset finish&&finish>=start&&Equals(row.GetValueOrDefault("status"),"Completed"))
             {
@@ -55,7 +62,7 @@ public static class StudioEngine
             }
             if((q.From is not null||q.To is not null)&&(local is null||
                 q.From is not null&&string.CompareOrdinal(local,q.From)<0||q.To is not null&&string.CompareOrdinal(local,q.To)>0))continue;
-            if((q.Filters??[]).Any(f=>!string.Equals(Label(row.GetValueOrDefault(f.Field)),f.Value,StringComparison.Ordinal)))continue;
+            if((q.Filters??[]).Any(f=>!StudioFilterPolicy.Matches(f,row.GetValueOrDefault(f.Field),Label)))continue;
             var labels=q.Dimensions.Select(k=>Label(row.GetValueOrDefault(k))).ToArray();
             var key=JsonSerializer.Serialize(labels);
             if(!groups.TryGetValue(key,out var list))groups[key]=list=[];

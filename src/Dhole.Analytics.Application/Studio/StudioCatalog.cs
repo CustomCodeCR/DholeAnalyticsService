@@ -7,7 +7,7 @@ public sealed record StudioField(string Key, string Label, string LabelEn, strin
 public sealed record StudioDataset(string Key, string Label, string LabelEn, string Path, string Shape, string Identity,
     string DateField, string[] Scopes, StudioField[] Fields, string? Currency = null, string? CurrencyField = null, bool AcceptedOnly = false);
 public sealed record StudioMeasure(string Label, string Expression);
-public sealed record StudioFilter(string Field, string Value);
+public sealed record StudioFilter(string Field, string Value, string? Operator = null);
 public sealed record StudioQuery(string Dataset, string[] Dimensions, StudioMeasure[] Measures, StudioFilter[]? Filters = null,
     int Limit = 100, string? Sort = null, string? From = null, string? To = null);
 public static class StudioCatalog
@@ -16,7 +16,7 @@ public static class StudioCatalog
     private static StudioField N(string key, string es, string en, string? unit = null, string? scope = null) => new(key, es, en, "number", unit, scope);
     private static StudioField D(string key, string es, string en) => new(key, es, en, "date");
     private static StudioField B(string key, string es, string en) => new(key, es, en, "boolean");
-    private static StudioField[] Dates(string date) => [D(date,"Fecha base","Base date"), T("month","Mes","Month"), T("day","Día","Day")];
+    private static StudioField[] Dates(string date) => [D(date,"Fecha base","Base date"), T("month","Mes","Month"), T("day","Día","Day"), T("week","Semana","Week"), T("quarter","Trimestre","Quarter"), T("year","Año","Year")];
     private static readonly StudioField[] Quotes = [
         T("id","Identificador de cotización","Quote identifier"), T("quoNumber","QUO","Quote"), T("idtraNumber","IDTRA","Case reference"),
         T("clientName","Cliente","Client"), T("executiveName","Vendedor","Seller"), T("shipmentMode","Modalidad","Mode"),
@@ -27,7 +27,7 @@ public static class StudioCatalog
     private static readonly string[] PricingScopes = ["pricing.rate-request.view-all"];
     private static StudioDataset Sales(string currency) => new("pricing.sales."+currency.ToLowerInvariant(),"Ventas aceptadas "+currency,"Accepted sales "+currency,
         "/api/pricing/rates/commercial-report","array","id","acceptedAtUtc",PricingScopes,
-        [..Quotes, T("month","Mes","Month"),T("day","Día","Day"),
+        [..Quotes, T("month","Mes","Month"),T("day","Día","Day"),T("week","Semana","Week"),T("quarter","Trimestre","Quarter"),T("year","Año","Year"),
         N("totalSaleAmount","Venta","Sale",currency),N("totalCostAmount","Costo","Cost",currency,"pricing.cost.view"),
         N("totalUtilityAmount","Utilidad","Profit",currency,"pricing.cost.view")],currency,"currencyValue",true);
     private static StudioDataset Opportunities(string? currency = null) => new(currency is null?"crm.opportunities":"crm.opportunities."+currency.ToLowerInvariant(),
@@ -40,7 +40,7 @@ public static class StudioCatalog
         [T("id","Identificador","Identifier"),T("name","Nombre","Name"),T("code","Código","Code"),B("isActive","Activo","Active"),..Dates("createdAt"),D("updatedAt","Actualización","Updated")]);
     public static readonly StudioDataset[] All = [
         new("pricing.quotes","Cotizaciones comerciales","Commercial quotations","/api/pricing/rates/commercial-report","array","id","createdAtUtc",PricingScopes,
-            [..Quotes,T("month","Mes","Month"),T("day","Día","Day")]),
+            [..Quotes,T("month","Mes","Month"),T("day","Día","Day"),T("week","Semana","Week"),T("quarter","Trimestre","Quarter"),T("year","Año","Year")]),
         Sales("USD"),Sales("CRC"),Sales("EUR"),
         new("pricing.requests","Solicitudes y SLA","Requests and SLA","/api/pricing/rate-requests/operational-report","requests","id","requestedAtUtc",PricingScopes,
             [T("id","Identificador","Identifier"),T("quoNumber","QUO","Quote"),T("status","Estado","Status"),T("priority","Prioridad","Priority"),
@@ -88,7 +88,7 @@ public static class StudioCatalog
         if(q.Measures.Any(m=>m is null||string.IsNullOrWhiteSpace(m.Label)||m.Label.Length>120||
             string.IsNullOrWhiteSpace(m.Expression)||m.Expression.Length>4096))return false;
         return q.Filters is null||q.Filters.Length<=10&&q.Filters.All(f=>f is not null&&
-            d.Fields.Any(x=>x.Key==f.Field)&&f.Value is not null&&f.Value.Length<=512);
+            d.Fields.FirstOrDefault(x=>x.Key==f.Field) is { } field&&StudioFilterPolicy.Valid(f,field));
     }
     private static bool ValidDate(string? value)=>value is null||DateOnly.TryParseExact(value,"yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out _);
 }
