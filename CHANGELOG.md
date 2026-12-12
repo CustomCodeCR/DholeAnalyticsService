@@ -1,3 +1,7 @@
+## [0.26.0] - 2026-12-12
+
+- MINOR: recover internal versioned Operations projection, isolated opt-in Redis consumer, idempotent dirty-record receipts, rejection evidence and fenced reconciliation leases with PostgreSQL/Redis tests. Preserve Pricing history and current REST Studio. Consumer disabled by default; no source publication, backfill, public historical access or reconciliation completion claimed. Version advances beyond existing 0.25.0 candidate to avoid reuse.
+
 ## [0.12.0] - 2026-12-11
 
 - MINOR: internal bitemporal Pricing sales query cutoffs, CR calendar dimensions and authorized projection version-gap diagnostics with PostgreSQL regression tests. No publication, event ingestion or reconciliation claims.
