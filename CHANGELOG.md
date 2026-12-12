@@ -1,3 +1,7 @@
+## [0.12.0] - 2026-12-11
+
+- MINOR: internal business-effective historical Pricing queries and authorized Costa Rica calendar groupings; add regression coverage for late arrivals, cancellation and tenant isolation. No publication or producer activation. CI/staging pending.
+
 ## [0.11.0] - 2026-12-11
 
 - MINOR: add week, quarter and year dimensions and validated Studio comparison, contains and null filters. Preserve legacy equality, source authorization, query bounds and private workspaces. Historical warehouse ingestion and cross-domain publication remain pending.

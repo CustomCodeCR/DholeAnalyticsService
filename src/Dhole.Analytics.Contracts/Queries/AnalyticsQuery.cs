@@ -10,5 +10,9 @@ public sealed record QueryFilter(FilterOperator Operator, string? Field = null,
 public sealed record QueryOrder(string Key, bool Descending = false);
 public sealed record AnalyticsQuery(int ContractVersion, string Dataset, int SchemaVersion,
     IReadOnlyList<string> Dimensions, IReadOnlyList<QueryMeasure> Measures, QueryFilter? Filter = null,
-    IReadOnlyList<QueryOrder>? Order = null, int Limit = 100, int Offset = 0);
+    IReadOnlyList<QueryOrder>? Order = null, int Limit = 100, int Offset = 0)
+{
+    // Business-effective cutoff, inclusive; late-arriving revisions can restate history.
+    public DateTimeOffset? AsOfUtc { get; init; }
+}
 public sealed record QueryResult(IReadOnlyList<string> Columns, IReadOnlyList<IReadOnlyList<object?>> Rows);
