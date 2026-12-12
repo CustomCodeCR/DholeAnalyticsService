@@ -15,4 +15,5 @@ builder.Services.AddScoped<ICurrentUser, WorkerCurrentUser>();
 builder.Services.AddApplication();
 builder.Services.AddPersistence(builder.Configuration);builder.Services.AddCustomCodeRedis(builder.Configuration);builder.Services.AddCustomCodeRedisStreams(builder.Configuration);builder.Services.AddCustomCodeMessaging(builder.Configuration);builder.Services.AddCustomCodeMessagingOutbox(builder.Configuration);builder.Services.AddCustomCodeOutboxProcessor<OutboxProcessor>();builder.Services.AddCustomCodeInboxProcessor<InboxProcessor>();builder.Services.AddCustomCodeMessagingOutboxHostedServices();
 // Source-specific inbox consumers and SignalR invalidations require approved event contracts; not enabled in foundation.
+builder.Services.AddHostedService<Dhole.Analytics.Workers.Ingestion.WarehouseIngestionWorker>();
 await builder.Build().RunAsync();
