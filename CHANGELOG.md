@@ -1,3 +1,7 @@
+## [0.28.0] - 2026-12-12
+
+- MINOR: add internal Pricing and Operations fact views, shared Costa Rica business calendar, Operations effective-dated attribute history, a materialized monthly Pricing rollup and historical lookup indexes.
+
 ## [0.27.0] - 2026-12-12
 
 - MINOR: add authorized, revision-checked dashboard and widget duplication to private workspaces. Dashboard copies have independent widget IDs. The source remains intact and saved workspace limits still apply.
