@@ -118,3 +118,62 @@ public sealed class SaveWorkspaceHandler(IDashboardWorkspaceStore store) : IComm
     private static bool Same(DashboardLayout a, DashboardLayout b) => a.Id == b.Id && a.Name == b.Name &&
         a.From == b.From && a.To == b.To && System.Text.Json.JsonSerializer.Serialize(a.Widgets) == System.Text.Json.JsonSerializer.Serialize(b.Widgets);
 }
+
+public sealed record DuplicateWorkspaceItemRequest(long ExpectedRevision, string? Name = null);
+
+public sealed record DuplicateWorkspaceItemCommand(
+    ClaimsPrincipal User, Guid DashboardId, Guid? WidgetId, DuplicateWorkspaceItemRequest Request)
+    : ICommand<SaveWorkspaceResult>;
+
+public sealed class DuplicateWorkspaceItemHandler(IDashboardWorkspaceStore store)
+    : ICommandHandler<DuplicateWorkspaceItemCommand, SaveWorkspaceResult>
+{
+    public async Task<SaveWorkspaceResult> HandleAsync(
+        DuplicateWorkspaceItemCommand command, CancellationToken cancellationToken = default)
+    {
+        var user = command.User;
+        var scope = command.WidgetId.HasValue ? "analytics.dashboard.edit" : "analytics.dashboard.create";
+        if (WorkspacePolicy.Owner(user) is not { } owner || !AnalyticsAuthorization.HasScope(user, scope))
+            return new("forbidden", null);
+
+        var request = command.Request;
+        if (request.ExpectedRevision < 0 || request.ExpectedRevision == long.MaxValue ||
+            request.Name is { Length: > 120 } || command.WidgetId.HasValue && request.Name is not null)
+            return new("invalid", null);
+
+        var workspace = await store.ReadAsync(owner, cancellationToken);
+        if (workspace.Revision != request.ExpectedRevision)
+            return new("conflict", null);
+
+        var dashboard = workspace.Document.Dashboards.SingleOrDefault(item => item.Id == command.DashboardId);
+        if (dashboard is null)
+            return new("missing", null);
+
+        WorkspaceDocument document;
+        if (command.WidgetId is { } widgetId)
+        {
+            var widget = dashboard.Widgets.SingleOrDefault(item => item.Id == widgetId);
+            if (widget is null)
+                return new("missing", null);
+
+            var updated = dashboard with { Widgets = [..dashboard.Widgets, widget with { Id = Guid.NewGuid() }] };
+            document = new(workspace.Document.Dashboards.Select(item => item.Id == dashboard.Id ? updated : item).ToArray());
+        }
+        else
+        {
+            var copy = dashboard with
+            {
+                Id = Guid.NewGuid(),
+                Name = request.Name?.Trim() ?? dashboard.Name,
+                Widgets = dashboard.Widgets.Select(widget => widget with { Id = Guid.NewGuid() }).ToArray()
+            };
+            document = new([..workspace.Document.Dashboards, copy]);
+        }
+
+        if (!WorkspacePolicy.Valid(document))
+            return new("invalid", null);
+
+        var saved = await store.SaveAsync(owner, request.ExpectedRevision, document, cancellationToken);
+        return saved is null ? new("conflict", null) : new("saved", saved);
+    }
+}

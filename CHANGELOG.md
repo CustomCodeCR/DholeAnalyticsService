@@ -1,3 +1,7 @@
+## [0.27.0] - 2026-12-12
+
+- MINOR: add authorized, revision-checked dashboard and widget duplication to private workspaces. Dashboard copies have independent widget IDs. The source remains intact and saved workspace limits still apply.
+
 ## [0.26.0] - 2026-12-12
 
 - MINOR: recover internal versioned Operations projection, isolated opt-in Redis consumer, idempotent dirty-record receipts, rejection evidence and fenced reconciliation leases with PostgreSQL/Redis tests. Preserve Pricing history and current REST Studio. Consumer disabled by default; no source publication, backfill, public historical access or reconciliation completion claimed. Version advances beyond existing 0.25.0 candidate to avoid reuse.
