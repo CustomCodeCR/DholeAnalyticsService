@@ -1,3 +1,7 @@
+## [0.29.0] - 2026-12-12
+
+- MINOR: refresh monthly Pricing aggregates periodically with concurrent reads and transaction-scoped coordination between worker replicas.
+
 ## [0.28.0] - 2026-12-12
 
 - MINOR: add internal Pricing and Operations fact views, shared Costa Rica business calendar, Operations effective-dated attribute history, a materialized monthly Pricing rollup and historical lookup indexes.

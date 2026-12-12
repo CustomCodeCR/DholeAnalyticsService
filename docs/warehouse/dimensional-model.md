@@ -12,6 +12,6 @@ Las vistas residen en el esquema interno `analytics`. Cada consulta sobre hechos
 
 Los intervalos de Operations se calculan a partir de las revisiones recibidas. Si dos versiones comparten la misma hora de negocio, prevalece la versión de agregado más alta. Una revisión tardía puede ajustar límites históricos. Las revisiones que conservan todos los atributos de la dimensión mantienen el intervalo existente.
 
-La vista materializada se puebla al migrar. Para actualizarla, el propietario de la vista debe ejecutar `REFRESH MATERIALIZED VIEW CONCURRENTLY analytics.warehouse_pricing_sales_monthly` fuera del flujo de consulta. El indicador de ingestión de la vista corresponde a las filas incluidas en su último refresco.
+La vista materializada se puebla al migrar. El worker la refresca cada 15 minutos por defecto. Analytics__WarehouseRefresh__IntervalMinutes acepta 0 para desactivar el refresco o entre 1 y 1440 minutos. Para un refresco manual, el propietario de la vista debe ejecutar `REFRESH MATERIALIZED VIEW CONCURRENTLY analytics.warehouse_pricing_sales_monthly` fuera del flujo de consulta. El indicador de ingestión de la vista corresponde a las filas incluidas en su último refresco.
 
 La retención de hechos y revisiones queda abierta hasta acordar los períodos de conservación y recuperación con los propietarios. La migración conserva las tablas de proyección existentes. CRM y SRM requieren contratos de hechos y reconciliación con sus fuentes.
