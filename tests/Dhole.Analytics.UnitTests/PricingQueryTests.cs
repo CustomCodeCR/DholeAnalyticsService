@@ -42,6 +42,58 @@ public sealed class PricingQueryTests
         Assert.ThrowsExactly<QueryValidationException>(() => PricingSalesQueryPlanner.Build(Query() with { Limit = 501 }, Access(company)));
     }
 
+    [TestMethod]
+    public void HistoricalPlanBindsBothCutoffsAndDoesNotResurrectCancelledSales()
+    {
+        var cutoff=new DateTimeOffset(2026,12,1,0,0,0,TimeSpan.Zero);
+        var plan=PricingSalesQueryPlanner.Build(Query() with { AsOfUtc=cutoff, KnownAtUtc=cutoff.AddDays(1) },Access(Guid.NewGuid()));
+        StringAssert.Contains(plan.Sql,"DISTINCT ON (company_id, sale_id)");
+        StringAssert.Contains(plan.Sql,"business_updated_at_utc <=");
+        StringAssert.Contains(plan.Sql,"ingested_at_utc <=");
+        StringAssert.Contains(plan.Sql,"AS historical_sales WHERE is_reportable_sale = TRUE");
+        CollectionAssert.Contains(plan.Parameters.Values.ToArray(),cutoff);
+        CollectionAssert.Contains(plan.Parameters.Values.ToArray(),cutoff.AddDays(1));
+        Assert.ThrowsExactly<QueryValidationException>(()=>PricingSalesQueryPlanner.Build(Query() with { KnownAtUtc=cutoff },Access(Guid.NewGuid())));
+    }
+
+    [TestMethod, TestCategory("Postgres")]
+    public async Task HistoricalProjectionUsesLatestEligibleRevisionAndTenantPolicy()
+    {
+        var cs=Environment.GetEnvironmentVariable("ANALYTICS_PROJECTION_TEST_DB");
+        Assert.IsFalse(string.IsNullOrWhiteSpace(cs));
+        var options=new DbContextOptionsBuilder<ServiceDbContext>().UseNpgsql(cs!).Options;
+        var company=Guid.NewGuid();
+        var date=new DateTimeOffset(2026,12,1,3,0,0,TimeSpan.Zero);
+        var first=new PricingSaleEventV1(Guid.NewGuid(),PricingSaleEventV1.ExpectedSource,PricingSaleEventV1.ExpectedEventName,1,date,null,
+            new(company,Guid.NewGuid(),Guid.NewGuid(),1,date,date,true,200m,100m,100m,0m,0m,0m));
+        var cancelled=first with { EventId=Guid.NewGuid(),OccurredAtUtc=date.AddDays(2),
+            Snapshot=first.Snapshot with { AggregateVersion=3,BusinessUpdatedAtUtc=date.AddDays(2),IsReportableSale=false } };
+        var other=first with { EventId=Guid.NewGuid(),Snapshot=first.Snapshot with { CompanyId=Guid.NewGuid(),SaleUsd=999m } };
+        foreach(var message in new[]{cancelled,first,other})
+        {
+            await using var writeDb=new ServiceDbContext(options);
+            await writeDb.Database.MigrateAsync();
+            var outcome=await new PricingSaleProjectionStore(writeDb).ApplyAsync(message);
+            Assert.IsTrue(outcome is ProjectionOutcome.Applied or ProjectionOutcome.Historical);
+        }
+        await using var db=new ServiceDbContext(options);
+        var executor=new PricingSalesQueryExecutor(db);
+        var before=await executor.ExecuteAsync(Query() with { AsOfUtc=date.AddDays(1) },Access(company));
+        Assert.AreEqual(1L,before.Rows[0][0]);
+        Assert.AreEqual(200m,before.Rows[0][1]);
+        var after=await executor.ExecuteAsync(Query() with { AsOfUtc=date.AddDays(2) },Access(company));
+        Assert.AreEqual(0L,after.Rows[0][0]);
+        var unknown=await executor.ExecuteAsync(Query() with { AsOfUtc=date.AddDays(1),KnownAtUtc=date.AddYears(-1) },Access(company));
+        Assert.AreEqual(0L,unknown.Rows[0][0]);
+        var quality=await new PricingProjectionDiagnostics(db).InspectAsync(Access(company));
+        Assert.AreEqual(1,quality.Count);
+        Assert.AreEqual(company,quality[0].CompanyId);
+        Assert.AreEqual(1L,quality[0].Sales);
+        Assert.AreEqual(1L,quality[0].SalesWithUnobservedVersionSlots);
+        Assert.AreEqual(1L,quality[0].UnobservedVersionSlots);
+        await Assert.ThrowsExactlyAsync<QueryValidationException>(()=>new PricingProjectionDiagnostics(db).InspectAsync(Access(company) with { SourcePolicyVerified=false }));
+    }
+
     [TestMethod, TestCategory("Postgres")]
     public async Task QueryOnlyCountsAuthorizedCompanyAndCurrentReportableSales()
     {

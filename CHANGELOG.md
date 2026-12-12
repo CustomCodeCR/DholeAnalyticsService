@@ -1,3 +1,7 @@
+## [0.12.0] - 2026-12-11
+
+- MINOR: internal bitemporal Pricing sales query cutoffs, CR calendar dimensions and authorized projection version-gap diagnostics with PostgreSQL regression tests. No publication, event ingestion or reconciliation claims.
+
 ## [0.11.0] - 2026-12-11
 
 - MINOR: add week, quarter and year dimensions and validated Studio comparison, contains and null filters. Preserve legacy equality, source authorization, query bounds and private workspaces. Historical warehouse ingestion and cross-domain publication remain pending.

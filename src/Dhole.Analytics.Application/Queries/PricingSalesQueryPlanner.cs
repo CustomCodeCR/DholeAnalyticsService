@@ -35,6 +35,10 @@ public static class PricingSalesQueryPlanner
         ["updated_at"] = new("business_updated_at_utc", Kind.Instant, false),
         // Official Pricing monthly closing uses Costa Rica local time, UTC-6.
         ["accepted_month_cr"] = new("date_trunc('month', original_accepted_at_utc AT TIME ZONE 'America/Costa_Rica')", Kind.LocalMonth, false),
+        ["accepted_day_cr"] = new("date_trunc('day', original_accepted_at_utc AT TIME ZONE 'America/Costa_Rica')", Kind.LocalMonth, false),
+        ["accepted_week_cr"] = new("date_trunc('week', original_accepted_at_utc AT TIME ZONE 'America/Costa_Rica')", Kind.LocalMonth, false),
+        ["accepted_quarter_cr"] = new("date_trunc('quarter', original_accepted_at_utc AT TIME ZONE 'America/Costa_Rica')", Kind.LocalMonth, false),
+        ["accepted_year_cr"] = new("date_trunc('year', original_accepted_at_utc AT TIME ZONE 'America/Costa_Rica')", Kind.LocalMonth, false),
         ["sale_usd"] = new("sale_usd", Kind.Decimal, true),
         ["cost_usd"] = new("cost_usd", Kind.Decimal, true),
         ["utility_usd"] = new("utility_usd", Kind.Decimal, true),
@@ -53,6 +57,9 @@ public static class PricingSalesQueryPlanner
             throw new QueryValidationException("query.source.forbidden");
         if (request.ContractVersion != 1 || request.Dataset != "pricing.sales" || request.SchemaVersion != 1)
             throw new QueryValidationException("query.dataset.unsupported");
+        if (request.AsOfUtc == DateTimeOffset.MinValue || request.KnownAtUtc == DateTimeOffset.MinValue ||
+            request.KnownAtUtc is not null && request.AsOfUtc is null)
+            throw new QueryValidationException("query.history.invalid");
         if (limits.MaxRows < 1 || limits.MaxOffset < 0 || limits.MaxDimensions < 0 || limits.MaxMeasures < 1 ||
             limits.MaxFilterNodes < 1 || limits.MaxFilterDepth < 1 || limits.MaxValues < 1 || limits.TimeoutSeconds < 1)
             throw new QueryValidationException("query.limits.invalid");
@@ -180,7 +187,18 @@ public static class PricingSalesQueryPlanner
         // Stable paging for grouped results; add dimension tie breakers.
         foreach (var key in request.Dimensions)
             if (used.Add(key)) orders.Add(aliases[key] + " ASC");
-        var sql = "SELECT " + string.Join(", ", select) + " FROM analytics.pricing_sales_current WHERE " + where;
+        // Select the latest eligible revision BEFORE applying reportability or user filters.
+        // Otherwise cancellations or changed fields could resurrect an obsolete sale.
+        var source = "analytics.pricing_sales_current";
+        if (request.AsOfUtc is { } asOf)
+        {
+            var historyWhere = "company_id = ANY(@companies) AND business_updated_at_utc <= " + Bind(asOf.ToUniversalTime());
+            if (request.KnownAtUtc is { } knownAt)
+                historyWhere += " AND ingested_at_utc <= " + Bind(knownAt.ToUniversalTime());
+            source = "(SELECT DISTINCT ON (company_id, sale_id) * FROM analytics.pricing_sale_revisions WHERE " +
+                historyWhere + " ORDER BY company_id, sale_id, aggregate_version DESC) AS historical_sales";
+        }
+        var sql = "SELECT " + string.Join(", ", select) + " FROM " + source + " WHERE " + where;
         if (group.Count > 0) sql += " GROUP BY " + string.Join(", ", group);
         if (orders.Count > 0) sql += " ORDER BY " + string.Join(", ", orders);
         sql += " LIMIT " + Bind(request.Limit) + " OFFSET " + Bind(request.Offset);

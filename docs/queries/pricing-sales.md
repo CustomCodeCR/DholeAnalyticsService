@@ -4,5 +4,9 @@ The typed V1 contract supports grouping dimensions, COUNT, COUNT DISTINCT, SUM, 
 
 A trusted effective source authorization adapter must resolve allowed company IDs and fields and certify policy verification. No public endpoint or user-supplied ACL is wired. Per-seller records, cross-dataset joins, percentiles, relative periods, comparison, cost estimates and source reconciliation remain pending. The test runs with isolated fixtures, not production business data.
 
+## Historical analysis and quality (internal, not published)
+
+`AsOfUtc` selects the highest aggregate revision with business update time at or before the cutoff, then applies reportability, company and query predicates. `KnownAtUtc` optionally restricts to revisions already ingested by a second cutoff; it requires AsOfUtc. Without it the result is restated history, not what was known at that date. Neither mode certifies completeness. Day, Monday week, quarter and year use Costa Rica business time. The internal diagnostics report observed sales, unobserved version slots (assuming contiguous versions starting at one) and last ingestion time per authorized company; gaps are not proof of loss and zero gaps are not proof of reconciliation. No public endpoint, producer, or historical backfill is enabled.
+
 ## Foundation staging acceptance
 The dedicated workflow probes the verified staging Gateway loopback port. It requires two distinct, real, dedicated QA accounts configured as environment secrets: ANALYTICS_STAGING_ALLOWED_EMAIL, ANALYTICS_STAGING_ALLOWED_PASSWORD, ANALYTICS_STAGING_DENIED_EMAIL, ANALYTICS_STAGING_DENIED_PASSWORD. Only the allowed account must have analytics.dashboard.view. No production accounts, no signing-key access, no token/body logs, no business writes; real Auth login creates normal sessions. The workflow fails closed if credentials, topology, HTTP 401/403/200 or deployed version 0.1.3 do not match. Artifacts contain only statuses and sanitized evidence.
