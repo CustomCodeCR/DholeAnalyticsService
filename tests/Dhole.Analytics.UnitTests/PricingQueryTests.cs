@@ -128,4 +128,64 @@ public sealed class PricingQueryTests
         var current = await executor.ExecuteAsync(Query(), Access(company));
         Assert.AreEqual(0L, current.Rows[0][0]);
     }
+
+    [TestMethod, TestCategory("Postgres")]
+    public async Task ProjectionDiagnosticsReportsObservedGapsAndLateArrivalInvalidations()
+    {
+        var cs = Environment.GetEnvironmentVariable("ANALYTICS_PROJECTION_TEST_DB");
+        Assert.IsFalse(string.IsNullOrWhiteSpace(cs));
+        var options = new DbContextOptionsBuilder<ServiceDbContext>().UseNpgsql(cs!).Options;
+        var company = Guid.NewGuid(); var other = Guid.NewGuid(); var empty = Guid.NewGuid();
+        var sale = Guid.NewGuid(); var option = Guid.NewGuid(); var correlation = Guid.NewGuid().ToString();
+        var date = new DateTimeOffset(2026, 11, 30, 18, 0, 0, TimeSpan.Zero);
+        PricingSaleEventV1 Make(Guid owner, Guid id, long version) =>
+            new(Guid.NewGuid(), PricingSaleEventV1.ExpectedSource, PricingSaleEventV1.ExpectedEventName, 1,
+                date.AddDays(version), correlation, new(owner, id, option, version, date,
+                date.AddDays(version), true, 100m, 0m, 100m, 0m, 0m, 0m));
+        async Task<ProjectionOutcome> Apply(PricingSaleEventV1 e)
+        {
+            await using var db = new ServiceDbContext(options);
+            await db.Database.MigrateAsync();
+            return await new PricingSaleProjectionStore(db).ApplyAsync(e);
+        }
+        var latest = Make(company, sale, 9);
+        var earliest = Make(company, sale, 7);
+        Assert.AreEqual(ProjectionOutcome.Applied, await Apply(latest));
+        Assert.AreEqual(ProjectionOutcome.Historical, await Apply(earliest));
+        Assert.AreEqual(ProjectionOutcome.Duplicate, await Apply(earliest));
+        Assert.AreEqual(ProjectionOutcome.Applied, await Apply(Make(other, Guid.NewGuid(), 1)));
+        await using var readDb = new ServiceDbContext(options);
+        var diagnostics = new PricingProjectionDiagnostics(readDb);
+        var allowed = Access(company) with { CompanyIds = [company, empty] };
+        var rows = await diagnostics.ReadAsync(allowed);
+        Assert.AreEqual(2, rows.Count);
+        var health = rows.Single(x => x.CompanyId == company);
+        Assert.AreEqual(1L, health.SalesObserved);
+        Assert.AreEqual(2L, health.RevisionsObserved);
+        Assert.AreEqual(1L, health.SalesWithInternalGaps);
+        Assert.AreEqual(1m, health.UnobservedVersionsWithinRange);
+        Assert.AreEqual(2L, health.ReceiptsObserved);
+        Assert.IsNotNull(health.LastIngestedAtUtc);
+        Assert.IsNull(rows.Single(x => x.CompanyId == empty).LastIngestedAtUtc);
+        Assert.IsFalse(rows.Any(x => x.CompanyId == other));
+        try
+        {
+            await diagnostics.ReadAsync(allowed with { SourcePolicyVerified = false });
+            Assert.Fail("Unverified source policy must be rejected");
+        }
+        catch (QueryValidationException ex) { Assert.AreEqual("query.source.forbidden", ex.Code); }
+        var payloads = await readDb.OutboxMessages.AsNoTracking()
+            .Where(x => x.CorrelationId == correlation && x.EventName == "analytics.projection.invalidated.v1")
+            .Select(x => x.PayloadJson).ToListAsync();
+        var companyPayloads = payloads.Select(x => JsonSerializer.Deserialize<JsonElement>(x))
+            .Where(x => x.GetProperty("companyId").GetGuid() == company).ToArray();
+        Assert.AreEqual(2, companyPayloads.Length);
+        var late = companyPayloads.Single(x => x.GetProperty("historicalOnly").GetBoolean());
+        Assert.AreEqual(9L, late.GetProperty("aggregateVersion").GetInt64());
+        Assert.AreEqual(7L, late.GetProperty("revisionVersion").GetInt64());
+        Assert.AreEqual(ProjectionOutcome.Historical, await Apply(Make(company, sale, 8)));
+        var reconciled = (await diagnostics.ReadAsync(allowed)).Single(x => x.CompanyId == company);
+        Assert.AreEqual(0m, reconciled.UnobservedVersionsWithinRange);
+        Assert.AreEqual(3L, reconciled.RevisionsObserved);
+    }
 }

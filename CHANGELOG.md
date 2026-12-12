@@ -1,6 +1,6 @@
 ## [0.12.0] - 2026-12-11
 
-- MINOR: internal business-effective historical Pricing queries and authorized Costa Rica calendar groupings; add regression coverage for late arrivals, cancellation and tenant isolation. No publication or producer activation. CI/staging pending.
+- MINOR: internal business-effective historical Pricing queries and authorized Costa Rica calendar groupings; add regression coverage for late arrivals, cancellation and tenant isolation. Add company-scoped internal projection diagnostics (observed gaps, receipt counts and last ingestion) and durable invalidation for late historical revisions. No publication or producer activation. CI/staging pending.
 
 ## [0.11.0] - 2026-12-11
 

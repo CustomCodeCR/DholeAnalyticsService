@@ -50,12 +50,18 @@ public sealed class PricingSaleProjectionStore(ServiceDbContext db) : IPricingSa
                     db.PricingSalesCurrent.Add(current);
                 }
                 else current.SetSnapshot(s, now);
+            }
+            // A late revision changes business-effective historical results even when
+            // the current fact remains unchanged. Invalidate both paths durably.
+            if (decision is ProjectionOutcome.Applied or ProjectionOutcome.Historical)
+            {
                 db.OutboxMessages.Add(new OutboxMessage
                 {
                     EventId = Guid.NewGuid(), EventName = "analytics.projection.invalidated.v1",
                     EventType = "analytics.projection.invalidated.v1", SourceService = "DholeAnalyticsService",
                     PayloadJson = JsonSerializer.Serialize(new { dataset = "pricing.sales", companyId = s.CompanyId,
-                        aggregateVersion = s.AggregateVersion }), CorrelationId = message.CorrelationId,
+                        aggregateVersion = current!.AggregateVersion, revisionVersion = s.AggregateVersion,
+                        historicalOnly = decision == ProjectionOutcome.Historical }), CorrelationId = message.CorrelationId,
                     CreatedAtUtc = now.UtcDateTime
                 });
             }
