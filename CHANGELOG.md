@@ -1,3 +1,7 @@
+## [0.31.0] - 2026-12-12
+
+- MINOR: provide internal per-company revision backfill diagnostics for missing, extra and differing rows.
+
 ## [0.30.1] - 2026-12-12
 
 - PATCH: revise the unreleased partition migration to create a separate historical projection. Populate it asynchronously in bounded batches while preserving the source table.
