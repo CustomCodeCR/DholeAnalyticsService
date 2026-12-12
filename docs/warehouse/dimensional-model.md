@@ -15,3 +15,5 @@ Los intervalos de Operations se calculan a partir de las revisiones recibidas. S
 La vista materializada se puebla al migrar. El worker la refresca cada 15 minutos por defecto. Analytics__WarehouseRefresh__IntervalMinutes acepta 0 para desactivar el refresco o entre 1 y 1440 minutos. Para un refresco manual, el propietario de la vista debe ejecutar `REFRESH MATERIALIZED VIEW CONCURRENTLY analytics.warehouse_pricing_sales_monthly` fuera del flujo de consulta. El indicador de ingestión de la vista corresponde a las filas incluidas en su último refresco.
 
 La retención de hechos y revisiones queda abierta hasta acordar los períodos de conservación y recuperación con los propietarios. La migración conserva las tablas de proyección existentes. CRM y SRM requieren contratos de hechos y reconciliación con sus fuentes.
+
+El worker copia hasta 10.000 revisiones faltantes por ciclo a una tabla analítica separada con ocho particiones por empresa. El avance se determina por empresa, venta y versión, incluidas revisiones tardías. El histórico original sigue atendiendo las consultas durante la carga.

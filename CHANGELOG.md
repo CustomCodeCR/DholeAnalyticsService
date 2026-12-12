@@ -1,3 +1,7 @@
+## [0.30.1] - 2026-12-12
+
+- PATCH: revise the unreleased partition migration to create a separate historical projection. Populate it asynchronously in bounded batches while preserving the source table.
+
 ## [0.30.0] - 2026-12-12
 
 - MINOR: partition historical Pricing revisions by company while preserving their aggregate keys and historical lookup index. Migration copies existing data in one transaction and requires an exclusive table lock.

@@ -23,6 +23,21 @@ internal sealed class WarehouseRefreshWorker(IConfiguration configuration, ILogg
                 await using var acquire = new NpgsqlCommand("SELECT pg_try_advisory_xact_lock(932405, 1)", connection, transaction);
                 if (await acquire.ExecuteScalarAsync(cancellationToken) is true)
                 {
+                    // Revisions are immutable. Late arrivals are discovered by identity, including older versions.
+                    await using var project = new NpgsqlCommand("""
+                        INSERT INTO analytics.pricing_sale_history_partitioned
+                        SELECT revision.* FROM analytics.pricing_sale_revisions AS revision
+                        WHERE NOT EXISTS (
+                            SELECT 1 FROM analytics.pricing_sale_history_partitioned AS fact
+                            WHERE (fact.company_id, fact.sale_id, fact.aggregate_version) =
+                                  (revision.company_id, revision.sale_id, revision.aggregate_version)
+                        )
+                        ORDER BY revision.company_id, revision.sale_id, revision.aggregate_version
+                        LIMIT 10000
+                        ON CONFLICT (company_id, sale_id, aggregate_version) DO NOTHING
+                        """, connection, transaction);
+                    project.CommandTimeout = 600;
+                    await project.ExecuteNonQueryAsync(cancellationToken);
                     await using var refresh = new NpgsqlCommand(
                         "REFRESH MATERIALIZED VIEW CONCURRENTLY analytics.warehouse_pricing_sales_monthly",
                         connection, transaction);
