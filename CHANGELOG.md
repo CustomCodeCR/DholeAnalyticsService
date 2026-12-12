@@ -1,3 +1,7 @@
+## [0.30.0] - 2026-12-12
+
+- MINOR: partition historical Pricing revisions by company while preserving their aggregate keys and historical lookup index. Migration copies existing data in one transaction and requires an exclusive table lock.
+
 ## [0.29.0] - 2026-12-12
 
 - MINOR: refresh monthly Pricing aggregates periodically with concurrent reads and transaction-scoped coordination between worker replicas.
