@@ -1,3 +1,5 @@
 # DholeAnalyticsService
 
 Analytics API, Application, Domain, Contracts, Infrastructure, Persistence and Workers built on CustomCodeFramework. Environment-isolated PostgreSQL `dhole_analytics` and Redis. Staging business routes include the private dashboard workspace, source-owner authorized Studio datasets and queries, formula preview and catalog drafts. Studio uses bounded REST source reads, not a published warehouse. Typed filters include equality, inequality, numeric/date comparisons, text contains and null checks; week (Monday), quarter and year use Costa Rica business dates. Production runtime-only mode does not expose business routes. Source event consumers, reconciled historical publication, cross-domain joins and analytics-specific SignalR remain pending. Never store secrets in Git.
+
+Warehouse ingestion infrastructure is available as an opt-in internal worker; disabled by default. Operations case revisions, durable change hints, rejection fingerprints and reconciliation leases are not published datasets. Owner-authorized producers, backfill, full reconciliation and SignalR publication remain pending.

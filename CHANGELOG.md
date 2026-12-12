@@ -1,3 +1,31 @@
+## [0.31.0] - 2026-12-12
+
+- MINOR: provide internal per-company revision backfill diagnostics for missing, extra and differing rows.
+
+## [0.30.1] - 2026-12-12
+
+- PATCH: revise the unreleased partition migration to create a separate historical projection. Populate it asynchronously in bounded batches while preserving the source table.
+
+## [0.30.0] - 2026-12-12
+
+- MINOR: partition historical Pricing revisions by company while preserving their aggregate keys and historical lookup index. Migration copies existing data in one transaction and requires an exclusive table lock.
+
+## [0.29.0] - 2026-12-12
+
+- MINOR: refresh monthly Pricing aggregates periodically with concurrent reads and transaction-scoped coordination between worker replicas.
+
+## [0.28.0] - 2026-12-12
+
+- MINOR: add internal Pricing and Operations fact views, shared Costa Rica business calendar, Operations effective-dated attribute history, a materialized monthly Pricing rollup and historical lookup indexes.
+
+## [0.27.0] - 2026-12-12
+
+- MINOR: add authorized, revision-checked dashboard and widget duplication to private workspaces. Dashboard copies have independent widget IDs. The source remains intact and saved workspace limits still apply.
+
+## [0.26.0] - 2026-12-12
+
+- MINOR: recover internal versioned Operations projection, isolated opt-in Redis consumer, idempotent dirty-record receipts, rejection evidence and fenced reconciliation leases with PostgreSQL/Redis tests. Preserve Pricing history and current REST Studio. Consumer disabled by default; no source publication, backfill, public historical access or reconciliation completion claimed. Version advances beyond existing 0.25.0 candidate to avoid reuse.
+
 ## [0.12.0] - 2026-12-11
 
 - MINOR: internal bitemporal Pricing sales query cutoffs, CR calendar dimensions and authorized projection version-gap diagnostics with PostgreSQL regression tests. No publication, event ingestion or reconciliation claims.
