@@ -85,8 +85,15 @@ for attempt in range(2):
         print(f"PASS startup {attempt+1}: migrations, readiness, scopes 401/403/200")
         # Real CQRS + persisted catalog migration. Untrusted callers cannot self-publish.
         draft_path = "/api/analytics/catalog/drafts"
-        query_token = token("analytics.datasource.query pricing.rate.view")
-        admin_token = token("analytics.datasource.manage")
+        query_token = token("dhole.analytics.datasets.view pricing.rate.view")
+        admin_token = token("dhole.analytics.catalog-drafts.view dhole.analytics.catalog-drafts.view-detail dhole.analytics.catalog-drafts.create")
+        assert request("/api/analytics/datasets", token("analytics.datasource.query pricing.rate.view"))[0] == 403
+        assert request(draft_path, token("analytics.datasource.manage"))[0] == 403
+        assert request("/api/analytics/metrics", query_token)[0] == 403
+        assert request("/api/analytics/datasets/quotes/1", query_token)[0] == 403
+        assert request(draft_path + "/1", token("dhole.analytics.catalog-drafts.view"))[0] == 403
+        assert request(draft_path, token("dhole.analytics.catalog-drafts.view-detail"))[0] == 403
+        assert request("/api/analytics/metrics", token("dhole.analytics.metrics.view pricing.rate.view"))[0] == 200
         assert request("/api/analytics/datasets")[0] == 401
         assert request("/api/analytics/datasets", token("analytics.dashboard.view"))[0] == 403
         assert request(draft_path, query_token)[0] == 403
@@ -101,12 +108,16 @@ for attempt in range(2):
         draft = {"expectedRevision":0,"document":{"sources":[source],"datasets":[dataset],"relationships":[],"metrics":[]}}
         if attempt == 0:
             assert request(draft_path, query_token, draft)[0] == 403
+            assert request(draft_path, token("analytics.datasource.manage"), draft)[0] == 403
+            assert request(draft_path, token("dhole.analytics.catalog-drafts.view"), draft)[0] == 403
             source["availability"] = 2
             assert request(draft_path, admin_token, draft)[0] == 400
             source["availability"] = 0
             assert request(draft_path, admin_token, draft)[0] == 201
             assert request(draft_path, admin_token, draft)[0] == 409
-        code, body = request(draft_path + "/1", admin_token)
+        code, body = request(draft_path + "/1", token("dhole.analytics.catalog-drafts.view-detail"))
+        assert code == 200 and json.loads(body)["revision"] == 1
+        code, body = request(draft_path, token("dhole.analytics.catalog-drafts.view"))
         assert code == 200 and json.loads(body)["revision"] == 1
         code, body = request("/api/analytics/datasets", query_token)
         assert code == 200 and json.loads(body) == []
