@@ -12,9 +12,13 @@ public static class CatalogMetadataPolicy
         scopes.Count > 0 && scopes.All(scope => AnalyticsAuthorization.HasScope(user, scope));
 
     public static IReadOnlyList<DatasetFieldDefinition> VisibleFields(
-        ClaimsPrincipal user, DataSourceDefinition source, DatasetDefinition dataset)
+        ClaimsPrincipal user, DataSourceDefinition source, DatasetDefinition dataset) =>
+        VisibleFieldsForScope(user, source, dataset, QueryScope);
+
+    internal static IReadOnlyList<DatasetFieldDefinition> VisibleFieldsForScope(
+        ClaimsPrincipal user, DataSourceDefinition source, DatasetDefinition dataset, string requiredScope)
     {
-        if (!AnalyticsAuthorization.HasScope(user, QueryScope) ||
+        if (!AnalyticsAuthorization.HasScope(user, requiredScope) ||
             !HasAll(user, source.RequiredScopes) || !HasAll(user, dataset.RequiredScopes) ||
             source.Key != dataset.SourceKey || source.Availability == DataAvailability.Unavailable ||
             string.IsNullOrWhiteSpace(source.RowAccessPolicyKey) ||
@@ -25,9 +29,13 @@ public static class CatalogMetadataPolicy
     }
 
     public static bool CanSeeMetric(ClaimsPrincipal user, DataSourceDefinition source,
-        DatasetDefinition dataset, MetricDefinition metric)
+        DatasetDefinition dataset, MetricDefinition metric) =>
+        CanSeeMetricForScope(user, source, dataset, metric, QueryScope);
+
+    internal static bool CanSeeMetricForScope(ClaimsPrincipal user, DataSourceDefinition source,
+        DatasetDefinition dataset, MetricDefinition metric, string requiredScope)
     {
-        var fields = VisibleFields(user, source, dataset);
+        var fields = VisibleFieldsForScope(user, source, dataset, requiredScope);
         return fields.Count > 0 && metric.State == PublicationState.Published &&
             metric.DatasetKey == dataset.Key && metric.DatasetSchemaVersion == dataset.SchemaVersion &&
             HasAll(user, metric.RequiredScopes) &&

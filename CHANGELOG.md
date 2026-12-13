@@ -1,3 +1,7 @@
+## [1.0.0] - 2026-12-12 (partial candidate; not deployable)
+
+- Separate six semantic catalog endpoint scopes; preserve source, field and metric visibility, runtime-only production gating, and coordinate equivalent Auth grants.
+
 ## [0.12.0] - 2026-12-11
 
 - MINOR: internal bitemporal Pricing sales query cutoffs, CR calendar dimensions and authorized projection version-gap diagnostics with PostgreSQL regression tests. No publication, event ingestion or reconciliation claims.

@@ -18,7 +18,7 @@ public sealed record CatalogReadResult(
 public sealed record SaveCatalogDraftRequest(long ExpectedRevision, CatalogDocument Document);
 public sealed record SaveCatalogResult(string Status, long? Revision, IReadOnlyList<string> Errors);
 
-public sealed record GetCatalogQuery(ClaimsPrincipal User, string? Search, string? DatasetKey = null, int? SchemaVersion = null)
+public sealed record GetCatalogQuery(ClaimsPrincipal User, string? Search, string? DatasetKey = null, int? SchemaVersion = null, CatalogReadAccess Access = CatalogReadAccess.Datasets)
     : IQuery<CatalogReadResult>;
 public sealed record GetCatalogDraftQuery(ClaimsPrincipal User, long? Revision = null) : IQuery<CatalogRevision?>;
 public sealed record SaveCatalogDraftCommand(ClaimsPrincipal User, SaveCatalogDraftRequest Request)
@@ -28,7 +28,10 @@ public sealed class GetCatalogHandler(ICatalogRevisionStore store) : IQueryHandl
 {
     public async Task<CatalogReadResult> HandleAsync(GetCatalogQuery query, CancellationToken cancellationToken = default)
     {
-        if (!AnalyticsAuthorization.HasScope(query.User, CatalogMetadataPolicy.QueryScope)) return new([], []);
+        var required = CatalogEndpointScopes.ReadScope(query.Access);
+        if (required is null || !AnalyticsAuthorization.HasScope(query.User, required) ||
+            (query.Access == CatalogReadAccess.DatasetDetail && (query.DatasetKey is null || query.SchemaVersion is null)))
+            return new([], []);
         var revision = await store.LatestAsync(cancellationToken);
         if (revision is null) return new([], []);
         var document = revision.Document;
@@ -40,7 +43,7 @@ public sealed class GetCatalogHandler(ICatalogRevisionStore store) : IQueryHandl
                 query.SchemaVersion is not null && dataset.SchemaVersion != query.SchemaVersion) continue;
             var source = document.Sources.FirstOrDefault(s => s.Key == dataset.SourceKey);
             if (source is null) continue;
-            var fields = CatalogMetadataPolicy.VisibleFields(query.User, source, dataset);
+            var fields = CatalogMetadataPolicy.VisibleFieldsForScope(query.User, source, dataset, required);
             if (fields.Count == 0) continue;
             // Search only visible metadata; never allow restricted fields to affect matching.
             var term = query.Search?.Trim();
@@ -48,10 +51,10 @@ public sealed class GetCatalogHandler(ICatalogRevisionStore store) : IQueryHandl
             var selected = string.IsNullOrEmpty(term) || Matches(dataset.NameEs) || Matches(dataset.NameEn) ||
                 Matches(dataset.Key) || fields.Any(f => Matches(f.NameEs) || Matches(f.NameEn) || Matches(f.Key));
             var allowedMetrics = document.Metrics.Where(m =>
-                CatalogMetadataPolicy.CanSeeMetric(query.User, source, dataset, m) &&
+                CatalogMetadataPolicy.CanSeeMetricForScope(query.User, source, dataset, m, required) &&
                 (string.IsNullOrEmpty(term) || Matches(m.NameEs) || Matches(m.NameEn) || Matches(m.Key))).ToArray();
-            if (selected) visible.Add(dataset with { Fields = fields });
-            metrics.AddRange(allowedMetrics);
+            if (query.Access != CatalogReadAccess.Metrics && selected) visible.Add(dataset with { Fields = fields });
+            if (query.Access == CatalogReadAccess.Metrics) metrics.AddRange(allowedMetrics);
         }
         return new(visible, metrics);
     }
@@ -61,7 +64,7 @@ public sealed class GetCatalogDraftHandler(ICatalogRevisionStore store) : IQuery
 {
     public Task<CatalogRevision?> HandleAsync(GetCatalogDraftQuery query, CancellationToken cancellationToken = default)
     {
-        if (!AnalyticsAuthorization.HasScope(query.User, "analytics.datasource.manage")) return Task.FromResult<CatalogRevision?>(null);
+        if (!AnalyticsAuthorization.HasScope(query.User, query.Revision.HasValue ? CatalogEndpointScopes.DraftDetail : CatalogEndpointScopes.DraftView)) return Task.FromResult<CatalogRevision?>(null);
         return query.Revision is { } revision
             ? store.FindAsync(revision, cancellationToken) : store.LatestAsync(cancellationToken);
     }
@@ -71,7 +74,7 @@ public sealed class SaveCatalogDraftHandler(ICatalogRevisionStore store) : IComm
 {
     public async Task<SaveCatalogResult> HandleAsync(SaveCatalogDraftCommand command, CancellationToken cancellationToken = default)
     {
-        if (!AnalyticsAuthorization.HasScope(command.User, "analytics.datasource.manage"))
+        if (!AnalyticsAuthorization.HasScope(command.User, CatalogEndpointScopes.DraftCreate))
             return new("forbidden", null, []);
         var actor = command.User.FindFirst("user_id")?.Value ?? command.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ??
             command.User.FindFirst("sub")?.Value;
