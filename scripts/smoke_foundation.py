@@ -80,13 +80,22 @@ for attempt in range(2):
         path = "/api/analytics/status"
         assert request(path)[0] == 401
         assert request(path,token("pricing.view"))[0] == 403
-        code, body = request(path, token("analytics.dashboard.view"))
+        assert request(path,token("analytics.dashboard.view"))[0] == 403
+        assert request(path,token("dhole.analytics.workspace.view"))[0] == 403
+        code, body = request(path, token("dhole.analytics.status.view"))
         assert code == 200 and json.loads(body)["datasetsEnabled"] is False
         print(f"PASS startup {attempt+1}: migrations, readiness, scopes 401/403/200")
         # Real CQRS + persisted catalog migration. Untrusted callers cannot self-publish.
         draft_path = "/api/analytics/catalog/drafts"
-        query_token = token("analytics.datasource.query pricing.rate.view")
-        admin_token = token("analytics.datasource.manage")
+        query_token = token("dhole.analytics.datasets.view pricing.rate.view")
+        admin_token = token("dhole.analytics.catalog-drafts.view dhole.analytics.catalog-drafts.view-detail dhole.analytics.catalog-drafts.create")
+        assert request("/api/analytics/datasets", token("analytics.datasource.query pricing.rate.view"))[0] == 403
+        assert request(draft_path, token("analytics.datasource.manage"))[0] == 403
+        assert request("/api/analytics/metrics", query_token)[0] == 403
+        assert request("/api/analytics/datasets/quotes/1", query_token)[0] == 403
+        assert request(draft_path + "/1", token("dhole.analytics.catalog-drafts.view"))[0] == 403
+        assert request(draft_path, token("dhole.analytics.catalog-drafts.view-detail"))[0] == 403
+        assert request("/api/analytics/metrics", token("dhole.analytics.metrics.view pricing.rate.view"))[0] == 200
         assert request("/api/analytics/datasets")[0] == 401
         assert request("/api/analytics/datasets", token("analytics.dashboard.view"))[0] == 403
         assert request(draft_path, query_token)[0] == 403
@@ -101,12 +110,16 @@ for attempt in range(2):
         draft = {"expectedRevision":0,"document":{"sources":[source],"datasets":[dataset],"relationships":[],"metrics":[]}}
         if attempt == 0:
             assert request(draft_path, query_token, draft)[0] == 403
+            assert request(draft_path, token("analytics.datasource.manage"), draft)[0] == 403
+            assert request(draft_path, token("dhole.analytics.catalog-drafts.view"), draft)[0] == 403
             source["availability"] = 2
             assert request(draft_path, admin_token, draft)[0] == 400
             source["availability"] = 0
             assert request(draft_path, admin_token, draft)[0] == 201
             assert request(draft_path, admin_token, draft)[0] == 409
-        code, body = request(draft_path + "/1", admin_token)
+        code, body = request(draft_path + "/1", token("dhole.analytics.catalog-drafts.view-detail"))
+        assert code == 200 and json.loads(body)["revision"] == 1
+        code, body = request(draft_path, token("dhole.analytics.catalog-drafts.view"))
         assert code == 200 and json.loads(body)["revision"] == 1
         code, body = request("/api/analytics/datasets", query_token)
         assert code == 200 and json.loads(body) == []
@@ -115,21 +128,27 @@ for attempt in range(2):
         payload = {"expression":"SAFE_DIVIDE(SUM(utility_usd),SUM(sale_usd))*100"}
         assert request(formula_path, payload=payload)[0] == 401
         assert request(formula_path, token("analytics.dashboard.view"), payload)[0] == 403
-        formula_token = token("analytics.dashboard.view analytics.formula.create")
+        assert request(formula_path, token("analytics.dashboard.view analytics.formula.create"), payload)[0] == 403
+        assert request(formula_path, token("dhole.analytics.formulas.preview"), payload)[0] == 403
+        formula_token = token("dhole.analytics.workspace.view dhole.analytics.formulas.preview")
         code, body = request(formula_path, formula_token, payload)
         assert code == 200 and float(json.loads(body)["value"]) == 25 and json.loads(body)["sampleData"] is True
         assert request(formula_path, formula_token, {"expression":"SUM(hidden_salary)"})[0] == 400
         print("PASS formula preview: real engine, synthetic rows, authorization, restricted fields")
         workspace_path = "/api/analytics/workspace"
-        workspace_token = token("analytics.dashboard.view analytics.dashboard.create analytics.dashboard.edit analytics.dashboard.delete", workspace_owner)
-        outsider = token("analytics.dashboard.view", other_owner)
-        readonly_owner = token("analytics.dashboard.view", workspace_owner)
+        workspace_token = token("dhole.analytics.workspace.view dhole.analytics.workspace.save analytics.dashboard.create analytics.dashboard.edit analytics.dashboard.delete", workspace_owner)
+        outsider = token("dhole.analytics.workspace.view", other_owner)
+        readonly_owner = token("dhole.analytics.workspace.view", workspace_owner)
         assert request(workspace_path)[0] == 401
         assert request(workspace_path, token("pricing.view"))[0] == 403
+        assert request(workspace_path, token("analytics.dashboard.view"))[0] == 403
+        assert request(workspace_path, token("dhole.analytics.workspace.save"))[0] == 403
         doc = {"dashboards":[{"id":dashboard_id,"name":"Ventas","from":None,"to":None,"widgets":[
             {"id":widget_id,"metric":"pricing.sales.count","kind":"kpi","group":"none","size":"small","title":None}]}]}
         if attempt == 0:
             assert request(workspace_path, readonly_owner, {"expectedRevision":0,"document":doc})[0] == 403
+            assert request(workspace_path, token("dhole.analytics.workspace.view analytics.dashboard.create", workspace_owner), {"expectedRevision":0,"document":doc})[0] == 403
+            assert request(workspace_path, token("dhole.analytics.workspace.view dhole.analytics.workspace.save", workspace_owner), {"expectedRevision":0,"document":doc})[0] == 403
             code, body = request(workspace_path, workspace_token, {"expectedRevision":0,"document":doc})
             assert code == 200 and json.loads(body)["revision"] == 1
             assert request(workspace_path, workspace_token, {"expectedRevision":0,"document":doc})[0] == 409
@@ -139,6 +158,20 @@ for attempt in range(2):
         code, body = request(workspace_path, outsider)
         assert code == 200 and json.loads(body)["document"]["dashboards"] == []
         print("PASS workspace: owner isolation, persistence, scope checks, concurrency")
+        studio = "/api/analytics/studio"
+        catalog_only = token("dhole.analytics.workspace.view dhole.analytics.studio.datasets.view pricing.rate-request.view-all")
+        query_only = token("dhole.analytics.workspace.view dhole.analytics.studio.query.execute")
+        assert request(studio+"/datasets")[0] == 401
+        assert request(studio+"/datasets", token("analytics.dashboard.view analytics.datasource.query"))[0] == 403
+        assert request(studio+"/datasets", query_only)[0] == 403
+        assert request(studio+"/datasets", token("dhole.analytics.studio.datasets.view"))[0] == 403
+        code, body = request(studio+"/datasets", catalog_only)
+        assert code == 200 and isinstance(json.loads(body), list) and len(json.loads(body)) > 0
+        invalid_query = {"dataset":"unknown","dimensions":[],"measures":[{"label":"Count","expression":"COUNT()"}]}
+        assert request(studio+"/query", catalog_only, invalid_query)[0] == 403
+        assert request(studio+"/query", query_only, invalid_query)[0] == 400
+        assert request(studio+"/query", token("dhole.analytics.studio.query.execute"), invalid_query)[0] == 403
+        print("PASS independent Studio metadata and query scopes")
         if attempt == 1:
             worker = subprocess.Popen(["dotnet","Dhole.Analytics.Workers.dll"], env=env,
                 cwd="src/Dhole.Analytics.Workers/bin/Release/net10.0")
@@ -170,7 +203,7 @@ try:
         raise RuntimeError("Runtime-only API not ready")
     for path in ("/api/analytics/status", "/api/analytics/datasets", "/api/analytics/workspace"):
         assert request(path)[0] == 404
-        assert request(path, token("analytics.dashboard.view analytics.datasource.query"))[0] == 404
+        assert request(path, token("dhole.analytics.workspace.view dhole.analytics.status.view dhole.analytics.studio.datasets.view dhole.analytics.studio.query.execute"))[0] == 404
     print("PASS runtime-only deployment: PostgreSQL/Redis healthy, business routes not mapped")
 finally:
     stop(process)

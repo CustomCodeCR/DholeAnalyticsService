@@ -21,7 +21,7 @@ public static class WorkspacePolicy
 {
     public static Guid? Owner(ClaimsPrincipal user)
     {
-        if (!AnalyticsAuthorization.HasScope(user, "analytics.dashboard.view")) return null;
+        if (!AnalyticsAuthorization.HasScope(user, AnalyticsEndpointScopes.WorkspaceView)) return null;
         var raw = user.FindFirst("user_id")?.Value ?? user.FindFirst("userId")?.Value ??
             user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? user.FindFirst("sub")?.Value;
         return Guid.TryParse(raw, out var id) && id != Guid.Empty ? id : null;
@@ -100,7 +100,7 @@ public sealed class SaveWorkspaceHandler(IDashboardWorkspaceStore store) : IComm
     public async Task<SaveWorkspaceResult> HandleAsync(SaveWorkspaceCommand command, CancellationToken cancellationToken = default)
     {
         var user = command.User;
-        if (WorkspacePolicy.Owner(user) is not { } owner) return new("forbidden", null);
+        if (!AnalyticsAuthorization.HasScope(user, AnalyticsEndpointScopes.WorkspaceSave) || WorkspacePolicy.Owner(user) is not { } owner) return new("forbidden", null);
         var request = command.Request;
         if (request.ExpectedRevision < 0 || request.ExpectedRevision == long.MaxValue || !WorkspacePolicy.Valid(request.Document))
             return new("invalid", null);

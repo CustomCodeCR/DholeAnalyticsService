@@ -12,8 +12,7 @@ public sealed class FormulaPreviewHandler : IQueryHandler<FormulaPreviewQuery, F
 {
     public Task<FormulaPreviewResult> HandleAsync(FormulaPreviewQuery query, CancellationToken cancellationToken = default)
     {
-        if (!AnalyticsAuthorization.HasScope(query.User, "analytics.dashboard.view") ||
-            !AnalyticsAuthorization.HasScope(query.User, "analytics.formula.create"))
+        if (!AnalyticsEndpointScopes.CanPreviewFormula(query.User))
             return Task.FromResult(new FormulaPreviewResult("forbidden", null, null, null, []));
         // Fixed synthetic rows; no access to company data, database or source APIs.
         IReadOnlyDictionary<string, FormulaType> fields = new Dictionary<string, FormulaType>(StringComparer.Ordinal)

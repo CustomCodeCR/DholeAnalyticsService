@@ -1,3 +1,15 @@
+## [1.1.0] - 2026-12-12 (partial candidate; not deployable)
+
+- Isolate six status/workspace/formula/Studio endpoints. Preserve owner, per-dashboard CRUD checks, source and field ACLs, custom formula capability, runtime-only production gating and realtime contracts. Add independent JWT and handler tests.
+
+## [1.0.1] - 2026-12-12 (partial candidate; not deployable)
+
+- Update actual JWT integration smoke to exercise new catalog scopes and reject legacy and cross-action grants without weakening enforcement.
+
+## [1.0.0] - 2026-12-12 (partial candidate; not deployable)
+
+- Separate six semantic catalog endpoint scopes; preserve source, field and metric visibility, runtime-only production gating, and coordinate equivalent Auth grants.
+
 ## [0.12.0] - 2026-12-11
 
 - MINOR: internal bitemporal Pricing sales query cutoffs, CR calendar dimensions and authorized projection version-gap diagnostics with PostgreSQL regression tests. No publication, event ingestion or reconciliation claims.

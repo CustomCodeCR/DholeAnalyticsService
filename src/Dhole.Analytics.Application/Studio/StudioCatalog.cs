@@ -65,10 +65,10 @@ public static class StudioCatalog
         Srm("contracts","Contratos","Contracts","srm.contract.read")
     ];
     public static StudioDataset? Find(string? key) => All.FirstOrDefault(x=>x.Key==key);
-    public static bool CanRead(ClaimsPrincipal user, StudioDataset d) =>
-        AnalyticsAuthorization.HasScope(user,"analytics.datasource.query") &&
+    public static bool CanRead(ClaimsPrincipal user, StudioDataset d, string endpointScope) =>
+        AnalyticsEndpointScopes.CanUseStudio(user, endpointScope) &&
         (d.Key.StartsWith("crm.",StringComparison.Ordinal)?d.Scopes.Any(s=>AnalyticsAuthorization.HasScope(user,s)):d.Scopes.All(s=>AnalyticsAuthorization.HasScope(user,s)));
-    public static StudioField[] Fields(ClaimsPrincipal user, StudioDataset d) => CanRead(user,d)
+    public static StudioField[] Fields(ClaimsPrincipal user, StudioDataset d, string endpointScope) => CanRead(user,d,endpointScope)
         ? d.Fields.Where(f=>f.Scope is null||AnalyticsAuthorization.HasScope(user,f.Scope)).ToArray():[];
     public static FormulaType FormulaTypeFor(StudioField field) => field.Type switch
     {

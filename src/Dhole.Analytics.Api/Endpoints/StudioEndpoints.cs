@@ -12,17 +12,16 @@ internal static class StudioEndpoints
     internal static void MapStudioEndpoints(this IEndpointRouteBuilder app)
     {
         var group=app.MapGroup("/api/analytics/studio").RequireAuthorization();
-        group.MapGet("/datasets",(HttpContext h)=>!Allowed(h)?Results.Forbid():Results.Ok(
-            StudioCatalog.All.Where(d=>StudioCatalog.CanRead(h.User,d)).Select(d=>new {d.Key,d.Label,d.LabelEn,d.DateField,fields=StudioCatalog.Fields(h.User,d)})));
+        group.MapGet("/datasets",(HttpContext h)=>!AnalyticsEndpointScopes.CanUseStudio(h.User, AnalyticsEndpointScopes.StudioDatasets)?Results.Forbid():Results.Ok(
+            StudioCatalog.All.Where(d=>StudioCatalog.CanRead(h.User,d,AnalyticsEndpointScopes.StudioDatasets)).Select(d=>new {d.Key,d.Label,d.LabelEn,d.DateField,fields=StudioCatalog.Fields(h.User,d,AnalyticsEndpointScopes.StudioDatasets)})));
         group.MapPost("/query",QueryAsync);
     }
-    private static bool Allowed(HttpContext h)=>AnalyticsAuthorization.HasScope(h.User,"analytics.dashboard.view")&&AnalyticsAuthorization.HasScope(h.User,"analytics.datasource.query");
     private static async Task<IResult> QueryAsync(HttpContext h,StudioQuery q,IHttpClientFactory factory,IConfiguration config,CancellationToken ct)
     {
-        if(!Allowed(h))return Results.Forbid();
+        if(!AnalyticsEndpointScopes.CanUseStudio(h.User, AnalyticsEndpointScopes.StudioQuery))return Results.Forbid();
         if(!StudioCatalog.ValidShape(q)||StudioCatalog.Find(q.Dataset) is not { } dataset)return Results.BadRequest(new {code="studio.query.invalid"});
-        if(!StudioCatalog.CanRead(h.User,dataset))return Results.Forbid();
-        var fields=StudioCatalog.Fields(h.User,dataset);
+        if(!StudioCatalog.CanRead(h.User,dataset,AnalyticsEndpointScopes.StudioQuery))return Results.Forbid();
+        var fields=StudioCatalog.Fields(h.User,dataset,AnalyticsEndpointScopes.StudioQuery);
         if(q.Dimensions.Any(x=>!fields.Any(f=>f.Key==x))||(q.Filters??[]).Any(x=>!fields.Any(f=>f.Key==x.Field)))return Results.Forbid();
         // Formula authors must have the explicit scope; standard aggregations are available to every query user.
         if(!AnalyticsAuthorization.HasScope(h.User,"analytics.formula.create")&&q.Measures.Any(m=>!BasicExpression(m.Expression,fields)))return Results.Forbid();
