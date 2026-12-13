@@ -48,8 +48,8 @@ public class StudioTests
     public void FinancialFieldsNeedExplicitScope()
     {
         var d=StudioCatalog.Find("pricing.sales.usd")!;
-        var u=new ClaimsPrincipal(new ClaimsIdentity([new Claim("scope","analytics.datasource.query pricing.rate-request.view-all")],"jwt"));
-        var fields=StudioCatalog.Fields(u,d);
+        var u=new ClaimsPrincipal(new ClaimsIdentity([new Claim("scope","dhole.analytics.workspace.view dhole.analytics.studio.query.execute pricing.rate-request.view-all")],"jwt"));
+        var fields=StudioCatalog.Fields(u,d,Dhole.Analytics.Application.AnalyticsEndpointScopes.StudioQuery);
         Assert.IsTrue(fields.Any(f=>f.Key=="totalSaleAmount"));
         Assert.IsFalse(fields.Any(f=>f.Key=="totalCostAmount"));
         var q=new StudioQuery(d.Key,[],[new("Cost","SUM(totalCostAmount)")]);

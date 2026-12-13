@@ -1,3 +1,7 @@
+## [1.1.0] - 2026-12-12 (partial candidate; not deployable)
+
+- Isolate six status/workspace/formula/Studio endpoints. Preserve owner, per-dashboard CRUD checks, source and field ACLs, custom formula capability, runtime-only production gating and realtime contracts. Add independent JWT and handler tests.
+
 ## [1.0.1] - 2026-12-12 (partial candidate; not deployable)
 
 - Update actual JWT integration smoke to exercise new catalog scopes and reject legacy and cross-action grants without weakening enforcement.

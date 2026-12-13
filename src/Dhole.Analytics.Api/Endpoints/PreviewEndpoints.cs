@@ -9,8 +9,7 @@ internal static class PreviewEndpoints
     {
         app.MapPost("/api/analytics/preview/formula", async (HttpContext http, IQueryDispatcher queries, FormulaPreviewRequest request, CancellationToken ct) =>
         {
-            if (!AnalyticsAuthorization.HasScope(http.User, "analytics.dashboard.view") ||
-                !AnalyticsAuthorization.HasScope(http.User, "analytics.formula.create"))
+            if (!AnalyticsEndpointScopes.CanPreviewFormula(http.User))
                 return Results.Forbid();
             var result = await queries.DispatchAsync(new FormulaPreviewQuery(http.User, request.Expression), ct);
             return result.Status switch
