@@ -1,3 +1,7 @@
+## [1.1.1] - 2026-12-13
+
+- Align HTTP/1 and HTTP/2 request header limits with the bounded 128 KiB granular JWT budget used by Gateway and Auth. Retain all existing authorization, realtime and request body limits. CI/staging pending.
+
 ## [1.1.0] - 2026-12-12 (partial candidate; not deployable)
 
 - Isolate six status/workspace/formula/Studio endpoints. Preserve owner, per-dashboard CRUD checks, source and field ACLs, custom formula capability, runtime-only production gating and realtime contracts. Add independent JWT and handler tests.

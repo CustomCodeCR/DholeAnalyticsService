@@ -11,6 +11,12 @@ using Dhole.Analytics.Persistence.DbContexts;
 using Microsoft.EntityFrameworkCore;
 var version = typeof(Program).Assembly.GetName().Version!.ToString(3);
 var builder = WebApplication.CreateBuilder(args);
+// Match the finite ecosystem header budget for granular JWT claims.
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestHeadersTotalSize = 128 * 1024;
+    options.Limits.Http2.MaxRequestHeaderFieldSize = 128 * 1024;
+});
 foreach (var key in new[]{"Postgres:ConnectionString","Redis:ConnectionString","Auth:Jwt:SecretKey"}) if(string.IsNullOrWhiteSpace(builder.Configuration[key])) throw new InvalidOperationException($"Missing configuration: {key}");
 builder.Services.AddCustomCodeApiWithSwagger(title:"Dhole Analytics Service",version:"v1");
 builder.Services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
